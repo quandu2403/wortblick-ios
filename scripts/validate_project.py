@@ -2,9 +2,9 @@
 """End-to-end validator for WortBlick dataset, Sideloadly $0 safety, Swift checks, and assets."""
 
 import json
+import struct
 import sys
 from pathlib import Path
-from PIL import Image
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -267,11 +267,16 @@ def validate_assets(errors: list[str]) -> None:
     if not icon.exists():
         errors.append("Missing AppIcon.png")
         return
-    im = Image.open(icon)
-    if im.size != (1024, 1024):
-        errors.append(f"AppIcon.png must be 1024x1024, got {im.size}")
-    if im.mode != "RGB":
-        errors.append(f"AppIcon.png must be RGB (no alpha channel), got {im.mode}")
+    raw = icon.read_bytes()
+    if len(raw) < 26 or raw[:8] != b"\x89PNG\r\n\x1a\n" or raw[12:16] != b"IHDR":
+        errors.append("AppIcon.png is not a valid PNG file")
+        return
+    width, height, bit_depth, color_type = struct.unpack(">IIBB", raw[16:26])
+    if (width, height) != (1024, 1024):
+        errors.append(f"AppIcon.png must be 1024x1024, got {(width, height)}")
+    # PNG color_type 2 = RGB (no alpha); 6 = RGBA
+    if color_type != 2:
+        errors.append(f"AppIcon.png must be RGB (color_type=2, no alpha channel), got color_type={color_type}")
 
 
 def main() -> int:
