@@ -1,0 +1,110 @@
+name: Build Unsigned WortBlick IPA & Simulator QA
+
+on:
+  push:
+    branches:
+      - main
+      - master
+  workflow_dispatch:
+
+jobs:
+  build-and-test:
+    name: Build iOS App, Run Simulator QA & Package IPA
+    runs-on: macos-15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Validate dataset & Sideloadly compatibility
+        run: python3 scripts/validate_project.py
+
+      - name: Install XcodeGen
+        run: |
+          if ! command -v xcodegen >/dev/null 2>&1; then
+            brew install xcodegen
+          fi
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: Print Xcode & available Simulators
+        run: |
+          xcodebuild -version
+          xcrun simctl list devices available
+
+      - name: Build Debug App & WidgetExtension for iOS Simulator
+        run: |
+          xcodebuild build \
+            -project WortBlick.xcodeproj \
+            -scheme WortBlick \
+            -configuration Debug \
+            -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build-sim \
+            CODE_SIGNING_ALLOWED=NO
+
+      - name: Package Appetize.io Simulator Build (.zip)
+        run: |
+          SIM_APP="build-sim/Build/Products/Debug-iphonesimulator/WortBlick.app"
+          test -d "$SIM_APP"
+          test -d "$SIM_APP/PlugIns/WortBlickWidgets.appex"
+          ditto -c -k --sequesterRsrc --keepParent "$SIM_APP" WortBlick-Simulator-Appetize.zip
+          ls -lh WortBlick-Simulator-Appetize.zip
+
+      - name: Boot iPhone Simulator & capture real screenshots
+        run: |
+          tr -d '\r' < scripts/capture_simulator_screens.sh > /tmp/capture_sim.sh
+          chmod +x /tmp/capture_sim.sh
+          SIM_APP_PATH="build-sim/Build/Products/Debug-iphonesimulator/WortBlick.app" /tmp/capture_sim.sh
+
+      - name: Build unsigned Release App & WidgetExtension for iPhone (Sideloadly)
+        run: |
+          xcodebuild build \
+            -project WortBlick.xcodeproj \
+            -scheme WortBlick \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build-ios \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            AD_HOC_CODE_SIGNING_ALLOWED=YES
+
+      - name: Verify Widget Extension & vocab bundle inside device .app
+        run: |
+          APP_PATH="build-ios/Build/Products/Release-iphoneos/WortBlick.app"
+          test -d "$APP_PATH"
+          test -d "$APP_PATH/PlugIns/WortBlickWidgets.appex"
+          test -f "$APP_PATH/vocab_bundle.json"
+          test -f "$APP_PATH/PlugIns/WortBlickWidgets.appex/vocab_bundle.json"
+          echo "Verified WortBlick.app, WortBlickWidgets.appex, and vocab_bundle.json"
+
+      - name: Package WortBlick.ipa
+        run: |
+          rm -rf Payload WortBlick.ipa
+          mkdir -p Payload
+          cp -R "build-ios/Build/Products/Release-iphoneos/WortBlick.app" Payload/
+          zip -qry WortBlick.ipa Payload
+          ls -lh WortBlick.ipa
+
+      - name: Upload unsigned WortBlick.ipa (Sideloadly Ready)
+        uses: actions/upload-artifact@v4
+        with:
+          name: WortBlick-unsigned-ipa
+          path: WortBlick.ipa
+          retention-days: 30
+
+      - name: Upload Real iPhone Simulator Screenshots
+        uses: actions/upload-artifact@v4
+        with:
+          name: WortBlick-simulator-screenshots
+          path: simulator-screenshots/*.png
+          retention-days: 30
+
+      - name: Upload Appetize.io Simulator App Bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: WortBlick-appetize-simulator-app
+          path: WortBlick-Simulator-Appetize.zip
+          retention-days: 30
