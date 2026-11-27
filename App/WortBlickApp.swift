@@ -40,6 +40,14 @@ struct WortBlickApp: App {
                 .environmentObject(store)
                 .environmentObject(liveActivityManager)
                 .preferredColorScheme(.light)
+                .onAppear {
+                    let args = CommandLine.arguments
+                    if let idx = args.firstIndex(of: "-qaUrl"),
+                       args.indices.contains(idx + 1),
+                       let url = URL(string: args[idx + 1]) {
+                        handleDeepLink(url)
+                    }
+                }
                 .onOpenURL { url in
                     handleDeepLink(url)
                 }

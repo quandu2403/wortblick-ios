@@ -58,7 +58,7 @@ public struct DecksLibraryView: View {
             }
             .padding(.horizontal, 18)
             .padding(.top, 4)
-            .padding(.bottom, 98)
+            .padding(.bottom, 20)
         }
         .sheet(item: $selectedDeck) { deck in
             DeckDetailSheet(deck: deck, onStudyWord: onStudyWord)

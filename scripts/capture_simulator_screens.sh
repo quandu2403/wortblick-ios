@@ -72,9 +72,9 @@ xcrun simctl io "$UDID" screenshot "$OUT_DIR/01_today_flashcard.png"
 capture_deeplink() {
   local url="$1"
   local file="$2"
-  echo "==> Navigating to $url -> $file"
-  xcrun simctl openurl "$UDID" "$url"
-  sleep 2
+  echo "==> Launching with -qaUrl $url -> $file"
+  xcrun simctl launch --terminate-running-process "$UDID" "$BUNDLE_ID" -qaUrl "$url"
+  sleep 3
   xcrun simctl io "$UDID" screenshot "$OUT_DIR/$file"
 }
 

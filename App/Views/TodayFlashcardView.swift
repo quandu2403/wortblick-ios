@@ -18,15 +18,15 @@ public struct TodayFlashcardView: View {
 
     public var body: some View {
         ScrollView(showsIndicators: false) {
-            VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: 10) {
                 headerSection
                 progressCard
                 karteikarteCard
                 actionButtons
             }
             .padding(.horizontal, 18)
-            .padding(.top, 4)
-            .padding(.bottom, 96)
+            .padding(.top, 2)
+            .padding(.bottom, 16)
         }
     }
 
@@ -99,7 +99,7 @@ public struct TodayFlashcardView: View {
         let accentTint = KarteiTheme.inAppTint(for: word.accentKind)
         let isStarred = store.starredIds.contains(word.id)
 
-        return VStack(alignment: .leading, spacing: 14) {
+        return VStack(alignment: .leading, spacing: 10) {
             // Card Header Badges + Audio/Star/Pin
             HStack(spacing: 8) {
                 Text(badgeLabel(for: word))
@@ -210,20 +210,13 @@ public struct TodayFlashcardView: View {
 
             if showMeaning {
                 // Meaning Block
-                VStack(alignment: .leading, spacing: 6) {
-                    HStack(alignment: .firstTextBaseline) {
-                        Text(word.meaningVi)
-                            .font(.system(size: 20, weight: .bold, design: .rounded))
-                            .foregroundStyle(KarteiTheme.obsidian)
-                        Spacer()
-                        Text(word.pos.symbol)
-                            .font(.system(size: 13, design: .serif))
-                            .italic()
-                            .foregroundStyle(KarteiTheme.mutedInk)
-                    }
+                VStack(alignment: .leading, spacing: 5) {
+                    Text(word.meaningVi)
+                        .font(.system(size: 19, weight: .bold, design: .rounded))
+                        .foregroundStyle(KarteiTheme.obsidian)
 
                     Text(word.definitionDe)
-                        .font(.system(size: 14, weight: .medium))
+                        .font(.system(size: 13.5, weight: .medium))
                         .italic()
                         .foregroundStyle(KarteiTheme.secondaryInk)
                 }
@@ -258,16 +251,16 @@ public struct TodayFlashcardView: View {
                             .foregroundStyle(accentColor)
                             .padding(.top, 2)
                         Text(note)
-                            .font(.system(size: 13, weight: .medium))
+                            .font(.system(size: 12.5, weight: .medium))
                             .foregroundStyle(KarteiTheme.secondaryInk)
                     }
-                    .padding(12)
+                    .padding(10)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .background(KarteiTheme.warmAlabaster, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                 }
 
                 // Contextual Example Card
-                VStack(alignment: .leading, spacing: 6) {
+                VStack(alignment: .leading, spacing: 4) {
                     HStack {
                         Text("VÍ DỤ NGỮ CẢNH")
                             .font(.system(size: 10, weight: .bold, design: .rounded))
@@ -284,14 +277,14 @@ public struct TodayFlashcardView: View {
                         .buttonStyle(.plain)
                     }
                     Text("„\(word.exampleDe)“")
-                        .font(.system(size: 15, weight: .semibold))
+                        .font(.system(size: 14.5, weight: .semibold))
                         .foregroundStyle(KarteiTheme.obsidian)
                     Text("„\(word.exampleVi)“")
-                        .font(.system(size: 13))
+                        .font(.system(size: 12.5))
                         .italic()
                         .foregroundStyle(KarteiTheme.mutedInk)
                 }
-                .padding(13)
+                .padding(11)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(KarteiTheme.warmAlabaster, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
             } else {
@@ -330,7 +323,7 @@ public struct TodayFlashcardView: View {
             }
             .padding(.top, 2)
         }
-        .padding(18)
+        .padding(14)
         .background(
             KarteiTheme.porcelain,
             in: RoundedRectangle(cornerRadius: 24, style: .continuous)

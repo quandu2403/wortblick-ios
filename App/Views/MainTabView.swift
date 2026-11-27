@@ -11,37 +11,35 @@ public struct MainTabView: View {
     }
 
     public var body: some View {
-        ZStack(alignment: .bottom) {
-            KarteiTheme.warmAlabaster
-                .ignoresSafeArea()
-
-            VStack(spacing: 0) {
-                if selectedTab != .quiz {
-                    topHeader
-                }
-
-                Group {
-                    switch selectedTab {
-                    case .today:
-                        TodayFlashcardView(onOpenWidgets: { selectedTab = .widgets })
-                    case .decks:
-                        DecksLibraryView(onOpenWidgets: { selectedTab = .widgets }, onStudyWord: { wordId in
-                            store.focusedWordId = wordId
-                            selectedTab = .today
-                        })
-                    case .quiz:
-                        ArticleReflexQuizView(onClose: { selectedTab = .today })
-                    case .widgets:
-                        WidgetStudioView()
-                    }
-                }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        VStack(spacing: 0) {
+            if selectedTab != .quiz {
+                topHeader
             }
 
+            Group {
+                switch selectedTab {
+                case .today:
+                    TodayFlashcardView(onOpenWidgets: { selectedTab = .widgets })
+                case .decks:
+                    DecksLibraryView(onOpenWidgets: { selectedTab = .widgets }, onStudyWord: { wordId in
+                        store.focusedWordId = wordId
+                        selectedTab = .today
+                    })
+                case .quiz:
+                    ArticleReflexQuizView(onClose: { selectedTab = .today })
+                case .widgets:
+                    WidgetStudioView()
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+        .background(KarteiTheme.warmAlabaster.ignoresSafeArea())
+        .safeAreaInset(edge: .bottom) {
             if selectedTab != .quiz {
                 floatingTabBar
                     .padding(.horizontal, 16)
-                    .padding(.bottom, 10)
+                    .padding(.top, 4)
+                    .padding(.bottom, 6)
             }
         }
         .sheet(isPresented: $showProfileSettings) {
@@ -117,17 +115,18 @@ public struct MainTabView: View {
                         selectedTab = tab
                     }
                 } label: {
-                    HStack(spacing: 6) {
+                    VStack(spacing: 3) {
                         Image(systemName: tab.systemImage)
                             .font(.system(size: 14, weight: .semibold))
                         Text(tab.title)
-                            .font(.system(size: 12, weight: isSelected ? .bold : .medium, design: .rounded))
+                            .font(.system(size: 11, weight: isSelected ? .bold : .medium, design: .rounded))
                             .lineLimit(1)
+                            .minimumScaleFactor(0.85)
                     }
                     .foregroundStyle(isSelected ? KarteiTheme.warmAlabaster : KarteiTheme.secondaryInk)
                     .frame(maxWidth: .infinity)
-                    .padding(.vertical, 10)
-                    .padding(.horizontal, 6)
+                    .padding(.vertical, 8)
+                    .padding(.horizontal, 4)
                     .background(
                         RoundedRectangle(cornerRadius: 20, style: .continuous)
                             .fill(isSelected ? KarteiTheme.obsidian : Color.clear)

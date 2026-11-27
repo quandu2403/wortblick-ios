@@ -29,7 +29,7 @@ public struct WidgetStudioView: View {
             }
             .padding(.horizontal, 18)
             .padding(.top, 4)
-            .padding(.bottom, 98)
+            .padding(.bottom, 20)
         }
         .onAppear {
             liveActivityManager.refreshStatus()
