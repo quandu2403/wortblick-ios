@@ -30,35 +30,49 @@ public struct DecksLibraryView: View {
     }
 
     public var body: some View {
-        ScrollView(showsIndicators: false) {
-            VStack(alignment: .leading, spacing: 14) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Kho từ tiếng Đức")
-                        .font(.system(size: 27, weight: .heavy, design: .rounded))
-                        .foregroundStyle(KarteiTheme.obsidian)
-                    Text("Bộ từ Goethe A1–B1, Động từ tách & Bẫy giống")
-                        .font(.system(size: 13))
-                        .foregroundStyle(KarteiTheme.mutedInk)
-                }
-
-                searchBar
-                filterPills
-
-                if !searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                    searchResultsSection
-                } else {
-                    if activeFilter == .all || activeFilter == .a1 || activeFilter == .a2 {
-                        heroGoetheCard
+        ScrollViewReader { proxy in
+            ScrollView(showsIndicators: false) {
+                VStack(alignment: .leading, spacing: 14) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Kho từ tiếng Đức")
+                            .font(.system(size: 27, weight: .heavy, design: .rounded))
+                            .foregroundStyle(KarteiTheme.obsidian)
+                        Text("Bộ từ Goethe A1–B1, Động từ tách & Bẫy giống")
+                            .font(.system(size: 13))
+                            .foregroundStyle(KarteiTheme.mutedInk)
                     }
 
-                    sectionHeader
-                    deckCardsSection
-                    starredNotebookCard
+                    searchBar
+                    filterPills
+
+                    if !searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                        searchResultsSection
+                    } else {
+                        if activeFilter == .all || activeFilter == .a1 || activeFilter == .a2 {
+                            heroGoetheCard
+                        }
+
+                        sectionHeader
+                        deckCardsSection
+                        starredNotebookCard
+                            .id("decks_bottom")
+                    }
+                }
+                .padding(.horizontal, 18)
+                .padding(.top, 4)
+                .padding(.bottom, 20)
+            }
+            .onAppear {
+                let args = CommandLine.arguments
+                if args.contains("-qaScrollBottom") {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
+                        proxy.scrollTo("decks_bottom", anchor: .bottom)
+                    }
+                }
+                if args.contains("-qaOpenDeckA2") {
+                    selectedDeck = catalog.deck(withId: "goethe_a2_core")
                 }
             }
-            .padding(.horizontal, 18)
-            .padding(.top, 4)
-            .padding(.bottom, 20)
         }
         .sheet(item: $selectedDeck) { deck in
             DeckDetailSheet(deck: deck, onStudyWord: onStudyWord)

@@ -407,13 +407,26 @@ public struct ArticleReflexQuizView: View {
 
     private func startRound() {
         let nouns = VocabCatalog.shared.nounWords(forDeckIds: store.activeDeckIds)
-        questions = Array(nouns.shuffled().prefix(totalQuestions))
+        let args = CommandLine.arguments
+        if args.contains("-qaQuizDeterministic"),
+           let broetchen = VocabCatalog.shared.word(withId: "a1_broetchen") {
+            let rest = nouns.filter { $0.id != broetchen.id }
+            questions = [broetchen] + Array(rest.prefix(totalQuestions - 1))
+        } else {
+            questions = Array(nouns.shuffled().prefix(totalQuestions))
+        }
         currentIndex = 0
-        selectedGender = nil
-        secondsRemaining = 60
-        streak = 0
-        correctCount = 0
+        secondsRemaining = 56
         isFinished = false
+        if args.contains("-qaQuizAnswered") {
+            selectedGender = questions.first?.article ?? .das
+            streak = 6
+            correctCount = 5
+        } else {
+            selectedGender = nil
+            streak = 0
+            correctCount = 0
+        }
     }
 }
 

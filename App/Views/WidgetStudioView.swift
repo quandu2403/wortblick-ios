@@ -4,7 +4,7 @@ import SwiftUI
 public struct WidgetStudioView: View {
     @EnvironmentObject private var store: StudyStore
     @EnvironmentObject private var liveActivityManager: LiveActivityManager
-    @State private var studioTab = 0 // 0 = Live Preview, 1 = Cài đặt tần suất
+    @State private var studioTab = CommandLine.arguments.contains("-qaStudioTab1") ? 1 : 0
 
     public init() {}
 
@@ -13,26 +13,34 @@ public struct WidgetStudioView: View {
     }
 
     public var body: some View {
-        ScrollView(showsIndicators: false) {
-            VStack(alignment: .leading, spacing: 14) {
-                titleHeader
-                segmentedControl
+        ScrollViewReader { proxy in
+            ScrollView(showsIndicators: false) {
+                VStack(alignment: .leading, spacing: 14) {
+                    titleHeader
+                    segmentedControl
 
-                if studioTab == 0 {
-                    lockScreenSection
-                    liveActivityControlsCard
-                    homeWidgetsPreviewSection
-                    sideloadGuideCard
-                } else {
-                    frequencyAndDecksSection
+                    if studioTab == 0 {
+                        lockScreenSection
+                        liveActivityControlsCard
+                        homeWidgetsPreviewSection
+                        sideloadGuideCard
+                            .id("widgets_bottom")
+                    } else {
+                        frequencyAndDecksSection
+                    }
+                }
+                .padding(.horizontal, 18)
+                .padding(.top, 4)
+                .padding(.bottom, 20)
+            }
+            .onAppear {
+                liveActivityManager.refreshStatus()
+                if CommandLine.arguments.contains("-qaScrollBottom") {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
+                        proxy.scrollTo("widgets_bottom", anchor: .bottom)
+                    }
                 }
             }
-            .padding(.horizontal, 18)
-            .padding(.top, 4)
-            .padding(.bottom, 20)
-        }
-        .onAppear {
-            liveActivityManager.refreshStatus()
         }
     }
 

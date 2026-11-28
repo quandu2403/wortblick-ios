@@ -4,7 +4,7 @@ import SwiftUI
 public struct MainTabView: View {
     @Binding public var selectedTab: AppTab
     @EnvironmentObject private var store: StudyStore
-    @State private var showProfileSettings = false
+    @State private var showProfileSettings = CommandLine.arguments.contains("-qaOpenSettings")
 
     public init(selectedTab: Binding<AppTab>) {
         self._selectedTab = selectedTab

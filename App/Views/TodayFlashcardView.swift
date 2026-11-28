@@ -5,7 +5,7 @@ public struct TodayFlashcardView: View {
     public let onOpenWidgets: () -> Void
 
     @EnvironmentObject private var store: StudyStore
-    @State private var showMeaning = true
+    @State private var showMeaning = !CommandLine.arguments.contains("-qaHideMeaning")
     @State private var cardNonce = UUID()
 
     public init(onOpenWidgets: @escaping () -> Void) {
