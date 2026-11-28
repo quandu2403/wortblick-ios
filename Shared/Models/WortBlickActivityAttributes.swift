@@ -18,6 +18,7 @@ public struct WortBlickActivityAttributes: ActivityAttributes {
         public let extraMorphPart: String?
         public let cefr: String
         public let definitionMode: DefinitionMode
+        public let isMeaningRevealed: Bool
         public let deckTitle: String
         public let updatedAt: Date
 
@@ -35,6 +36,7 @@ public struct WortBlickActivityAttributes: ActivityAttributes {
             extraMorphPart: String?,
             cefr: String,
             definitionMode: DefinitionMode,
+            isMeaningRevealed: Bool = false,
             deckTitle: String,
             updatedAt: Date = .now
         ) {
@@ -51,6 +53,7 @@ public struct WortBlickActivityAttributes: ActivityAttributes {
             self.extraMorphPart = extraMorphPart
             self.cefr = cefr
             self.definitionMode = definitionMode
+            self.isMeaningRevealed = isMeaningRevealed
             self.deckTitle = deckTitle
             self.updatedAt = updatedAt
         }
@@ -58,7 +61,8 @@ public struct WortBlickActivityAttributes: ActivityAttributes {
         public static func from(
             word: VocabWord,
             mode: DefinitionMode,
-            deckTitle: String
+            deckTitle: String,
+            isMeaningRevealed: Bool = false
         ) -> ContentState {
             let extraMorph: String?
             if word.pos == .verb {
@@ -83,6 +87,7 @@ public struct WortBlickActivityAttributes: ActivityAttributes {
                 extraMorphPart: extraMorph,
                 cefr: word.cefr,
                 definitionMode: mode,
+                isMeaningRevealed: isMeaningRevealed,
                 deckTitle: deckTitle,
                 updatedAt: .now
             )

@@ -3,7 +3,7 @@ import AppIntents
 import SwiftUI
 import WidgetKit
 
-/// Left-Aligned Transparent Floating Lock Screen Live Activity (`pushType: nil` for Sideloadly $0).
+/// Left-Aligned Transparent Floating Lock Screen Live Activity with Kiểu A Spoiler Blur (`pushType: nil` for Sideloadly $0).
 public struct LockScreenLiveActivityWidget: Widget {
     public init() {}
 
@@ -52,14 +52,30 @@ public struct LockScreenLiveActivityWidget: Widget {
                     .buttonStyle(.plain)
                 }
                 DynamicIslandExpandedRegion(.bottom) {
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(context.state.meaningVi)
-                            .font(.system(size: 13, weight: .medium))
-                            .foregroundStyle(.white.opacity(0.95))
-                        Text(context.state.definitionDe)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("„\(context.state.definitionDe)“")
                             .font(.system(size: 11))
                             .italic()
-                            .foregroundStyle(.white.opacity(0.7))
+                            .foregroundStyle(.white.opacity(0.72))
+
+                        if context.state.isMeaningRevealed {
+                            Text(context.state.meaningVi)
+                                .font(.system(size: 13, weight: .medium))
+                                .foregroundStyle(.white.opacity(0.95))
+                        } else {
+                            Button(intent: RevealLockMeaningIntent()) {
+                                HStack(spacing: 6) {
+                                    Text(context.state.meaningVi)
+                                        .font(.system(size: 13, weight: .medium))
+                                        .foregroundStyle(.white.opacity(0.5))
+                                        .blur(radius: 5)
+                                    Label("Chạm mở nghĩa", systemImage: "eye.fill")
+                                        .font(.system(size: 10.5, weight: .semibold))
+                                        .foregroundStyle(KarteiTheme.lockColor(for: context.state.accentKind))
+                                }
+                            }
+                            .buttonStyle(.plain)
+                        }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
@@ -87,7 +103,7 @@ public struct LockScreenLiveActivityWidget: Widget {
     }
 }
 
-/// Strictly left-aligned floating typography block anchored by a glowing 3.5pt rail.
+/// Strictly left-aligned Kiểu A Active-Recall Spoiler Blur floating typography block.
 private struct LockScreenBannerView: View {
     let state: WortBlickActivityAttributes.ContentState
 
@@ -102,8 +118,8 @@ private struct LockScreenBannerView: View {
                 .frame(width: 3.5)
                 .shadow(color: railColor.opacity(0.85), radius: 6, x: 0, y: 0)
 
-            VStack(alignment: .leading, spacing: 4) {
-                // Line 1: Article + Headword + Italic Dictionary Symbol + Next Trigger
+            VStack(alignment: .leading, spacing: 5) {
+                // Line 1: Article + Headword + Italic Symbol + Inline Plural/Morph + Next Trigger
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
                     if let article = state.article {
                         Text(article)
@@ -121,63 +137,97 @@ private struct LockScreenBannerView: View {
                         .italic()
                         .foregroundStyle(.white.opacity(0.62))
 
+                    if let morph = state.pluralPart ?? state.extraMorphPart {
+                        Text(morph)
+                            .font(.system(size: 12, weight: .medium))
+                            .foregroundStyle(KarteiTheme.lockPlural)
+                            .lineLimit(1)
+                    }
+
                     Spacer(minLength: 4)
 
                     Button(intent: NextLockWordIntent()) {
                         Image(systemName: "arrow.triangle.2.circlepath")
                             .font(.system(size: 11.5, weight: .semibold))
-                            .foregroundStyle(.white.opacity(0.55))
+                            .foregroundStyle(.white.opacity(0.5))
                     }
                     .buttonStyle(.plain)
                 }
 
-                // Line 2: Switchable Definition Style
-                switch state.definitionMode {
-                case .bilingual:
-                    Text(state.meaningVi)
-                        .font(.system(size: 14.5, weight: .medium))
-                        .foregroundStyle(.white.opacity(0.95))
-                        .lineLimit(2)
-                    Text(state.definitionDe)
-                        .font(.system(size: 12))
+                // Line 2: German Context Clue (shown in Bilingual & German DaF modes)
+                if state.definitionMode != .vietnamese {
+                    Text("„\(state.definitionDe)“")
+                        .font(.system(size: 12.5))
                         .italic()
-                        .foregroundStyle(.white.opacity(0.72))
+                        .foregroundStyle(.white.opacity(0.75))
                         .lineLimit(2)
-                case .vietnamese:
+                }
+
+                // Line 3: Active-Recall Blurred Vietnamese Spoiler OR Unblurred Revealed Meaning
+                if state.isMeaningRevealed {
                     Text(state.meaningVi)
-                        .font(.system(size: 15, weight: .medium))
-                        .foregroundStyle(.white.opacity(0.95))
+                        .font(.system(size: 14.5, weight: .semibold))
+                        .foregroundStyle(.white.opacity(0.96))
                         .lineLimit(2)
-                case .germanDaF:
-                    Text(state.definitionDe)
-                        .font(.system(size: 14.5, weight: .medium))
-                        .foregroundStyle(.white.opacity(0.95))
-                        .lineLimit(2)
-                }
+                        .invalidatableContent()
 
-                // Line 3: Translucent Grammar & Semantic Relations
-                HStack(spacing: 5) {
-                    if let pluralPart = state.pluralPart {
-                        Text(pluralPart)
-                            .foregroundStyle(KarteiTheme.lockPlural)
-                    } else if let extraMorph = state.extraMorphPart {
-                        Text(extraMorph)
-                            .foregroundStyle(KarteiTheme.lockPlural)
-                    } else if let synonymPart = state.synonymPart {
-                        Text(synonymPart)
-                            .foregroundStyle(KarteiTheme.lockSynonym)
-                    }
+                    HStack(spacing: 8) {
+                        if let synonymPart = state.synonymPart {
+                            Text(synonymPart)
+                                .foregroundStyle(KarteiTheme.lockSynonym)
+                        }
+                        if let antonymPart = state.antonymPart {
+                            if state.synonymPart != nil {
+                                Text("·").foregroundStyle(.white.opacity(0.4))
+                            }
+                            Text(antonymPart)
+                                .foregroundStyle(KarteiTheme.lockAntonym)
+                        }
 
-                    if let antonymPart = state.antonymPart {
-                        Text("·")
-                            .foregroundStyle(.white.opacity(0.4))
-                        Text(antonymPart)
-                            .foregroundStyle(KarteiTheme.lockAntonym)
+                        Spacer(minLength: 4)
+
+                        Button(intent: NextLockWordIntent()) {
+                            HStack(spacing: 4) {
+                                Image(systemName: "arrow.triangle.2.circlepath")
+                                    .font(.system(size: 10, weight: .bold))
+                                Text("Từ tiếp")
+                                    .font(.system(size: 11, weight: .semibold, design: .rounded))
+                            }
+                            .foregroundStyle(railColor)
+                            .padding(.horizontal, 9)
+                            .padding(.vertical, 3.5)
+                            .background(railColor.opacity(0.14), in: Capsule())
+                            .overlay(Capsule().stroke(railColor.opacity(0.38), lineWidth: 1))
+                        }
+                        .buttonStyle(.plain)
                     }
+                    .font(.system(size: 12, weight: .medium))
+                    .lineLimit(1)
+                } else {
+                    Button(intent: RevealLockMeaningIntent()) {
+                        VStack(alignment: .leading, spacing: 5) {
+                            Text(state.meaningVi)
+                                .font(.system(size: 14.5, weight: .medium))
+                                .foregroundStyle(.white.opacity(0.55))
+                                .blur(radius: 6)
+                                .lineLimit(1)
+
+                            HStack(spacing: 5) {
+                                Image(systemName: "eye.fill")
+                                    .font(.system(size: 10.5, weight: .semibold))
+                                Text("Chạm mở nghĩa")
+                                    .font(.system(size: 11.5, weight: .semibold, design: .rounded))
+                            }
+                            .foregroundStyle(railColor)
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 4)
+                            .background(railColor.opacity(0.14), in: Capsule())
+                            .overlay(Capsule().stroke(railColor.opacity(0.42), lineWidth: 1))
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .buttonStyle(.plain)
                 }
-                .font(.system(size: 12, weight: .medium))
-                .lineLimit(1)
-                .padding(.top, 1)
             }
             .shadow(color: .black.opacity(0.55), radius: 2, x: 0, y: 1)
 

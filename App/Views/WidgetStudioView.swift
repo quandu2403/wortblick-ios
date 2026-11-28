@@ -1,10 +1,11 @@
 import SwiftUI
 
-/// Live Lock Screen & Home Screen Widget Studio matching the Left-Aligned Transparent Lock Screen design.
+/// Live Lock Screen & Home Screen Widget Studio with Kiểu A Spoiler Blur interactive preview.
 public struct WidgetStudioView: View {
     @EnvironmentObject private var store: StudyStore
     @EnvironmentObject private var liveActivityManager: LiveActivityManager
     @State private var studioTab = CommandLine.arguments.contains("-qaStudioTab1") ? 1 : 0
+    @State private var previewRevealed = CommandLine.arguments.contains("-qaLockRevealed")
 
     public init() {}
 
@@ -12,15 +13,20 @@ public struct WidgetStudioView: View {
         store.currentLockWord
     }
 
+    private var isEffectiveRevealed: Bool {
+        !store.lockSpoilerEnabled || previewRevealed
+    }
+
     public var body: some View {
         ScrollViewReader { proxy in
             ScrollView(showsIndicators: false) {
-                VStack(alignment: .leading, spacing: 14) {
+                VStack(alignment: .leading, spacing: 12) {
                     titleHeader
                     segmentedControl
 
                     if studioTab == 0 {
                         lockScreenSection
+                        spoilerToggleBar
                         liveActivityControlsCard
                         homeWidgetsPreviewSection
                         sideloadGuideCard
@@ -35,6 +41,9 @@ public struct WidgetStudioView: View {
             }
             .onAppear {
                 liveActivityManager.refreshStatus()
+                if !CommandLine.arguments.contains("-qaLockRevealed") {
+                    previewRevealed = !store.lockSpoilerEnabled
+                }
                 if CommandLine.arguments.contains("-qaScrollBottom") {
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
                         proxy.scrollTo("widgets_bottom", anchor: .bottom)
@@ -51,14 +60,14 @@ public struct WidgetStudioView: View {
                     .font(.system(size: 27, weight: .heavy, design: .rounded))
                     .foregroundStyle(KarteiTheme.obsidian)
                 Spacer()
-                Text("IOS LIVE PREVIEW")
+                Text("ACTIVE RECALL")
                     .font(.system(size: 10, weight: .bold, design: .rounded))
                     .foregroundStyle(KarteiTheme.derInk)
                     .padding(.horizontal, 10)
                     .padding(.vertical, 5)
                     .background(KarteiTheme.derTint, in: Capsule())
             }
-            Text("Chữ nổi căn trái trong suốt full màu trên màn hình khóa & tiện ích màn hình chính.")
+            Text("Làm mờ nghĩa tiếng Việt trên màn hình khóa — tự đoán 1 giây rồi chạm mở nghĩa.")
                 .font(.system(size: 13))
                 .foregroundStyle(KarteiTheme.mutedInk)
         }
@@ -90,12 +99,17 @@ public struct WidgetStudioView: View {
         .buttonStyle(.plain)
     }
 
-    // MARK: - Left-Aligned Transparent Lock Screen Preview
+    // MARK: - Left-Aligned Kiểu A Spoiler Blur Lock Screen Preview
 
     private var lockScreenSection: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        let railColor = KarteiTheme.lockColor(for: previewWord.accentKind)
+        let morphText = previewWord.pluralDisplay
+            ?? previewWord.verbForms?.components(separatedBy: " · ").first
+            ?? previewWord.comparative?.components(separatedBy: " · ").first
+
+        return VStack(alignment: .leading, spacing: 10) {
             HStack {
-                Label("MÀN HÌNH KHÓA (TRONG SUỐT FULL MÀU)", systemImage: "lock")
+                Label("MÀN HÌNH KHÓA (CHẠM MỞ NGHĨA)", systemImage: "lock")
                     .font(.system(size: 11, weight: .bold, design: .rounded))
                     .foregroundStyle(KarteiTheme.mutedInk)
                 Spacer()
@@ -112,7 +126,6 @@ public struct WidgetStudioView: View {
                 }
             }
 
-            // Realistic iPhone Lock Screen Mockup matching Stitch v2 Left-Aligned Screens
             ZStack(alignment: .top) {
                 wallpaperGradient(for: store.wallpaperPreset)
 
@@ -120,23 +133,21 @@ public struct WidgetStudioView: View {
                     Text("Thứ Sáu, 27 Tháng 11")
                         .font(.system(size: 13, weight: .medium))
                         .foregroundStyle(.white.opacity(0.85))
-                        .padding(.top, 20)
+                        .padding(.top, 18)
 
                     Text("09:41")
-                        .font(.system(size: 62, weight: .bold, design: .rounded))
+                        .font(.system(size: 58, weight: .bold, design: .rounded))
                         .foregroundStyle(.white.opacity(0.95))
                         .shadow(color: .black.opacity(0.35), radius: 10, x: 0, y: 4)
 
-                    // Left-Aligned Editorial Accent Rail (Zero boxes/pills)
                     HStack(alignment: .top, spacing: 12) {
-                        let railColor = KarteiTheme.lockColor(for: previewWord.accentKind)
-
                         RoundedRectangle(cornerRadius: 3, style: .continuous)
                             .fill(railColor)
                             .frame(width: 3.5)
                             .shadow(color: railColor.opacity(0.85), radius: 7, x: 0, y: 0)
 
-                        VStack(alignment: .leading, spacing: 4) {
+                        VStack(alignment: .leading, spacing: 5) {
+                            // Line 1: Article + Headword + Italic Symbol + Inline Plural/Morph
                             HStack(alignment: .firstTextBaseline, spacing: 6) {
                                 if let article = previewWord.article {
                                     Text(article.rawValue)
@@ -149,38 +160,101 @@ public struct WidgetStudioView: View {
                                 Text(previewWord.pos.symbol)
                                     .font(.system(size: 12, design: .serif))
                                     .italic()
-                                    .foregroundStyle(.white.opacity(0.58))
+                                    .foregroundStyle(.white.opacity(0.6))
+                                if let morphText {
+                                    Text(morphText)
+                                        .font(.system(size: 11.5, weight: .medium))
+                                        .foregroundStyle(KarteiTheme.lockPlural)
+                                        .lineLimit(1)
+                                }
                             }
 
-                            switch store.definitionMode {
-                            case .bilingual:
-                                Text(previewWord.meaningVi)
-                                    .font(.system(size: 14, weight: .medium))
-                                    .foregroundStyle(.white.opacity(0.95))
-                                Text(previewWord.definitionDe)
-                                    .font(.system(size: 12))
+                            // Line 2: German Context Clue (in Bilingual & German DaF modes)
+                            if store.definitionMode != .vietnamese {
+                                Text("„\(previewWord.definitionDe)“")
+                                    .font(.system(size: 12.5))
                                     .italic()
-                                    .foregroundStyle(.white.opacity(0.70))
-                            case .vietnamese:
-                                Text(previewWord.meaningVi)
-                                    .font(.system(size: 14.5, weight: .medium))
-                                    .foregroundStyle(.white.opacity(0.95))
-                            case .germanDaF:
-                                Text(previewWord.definitionDe)
-                                    .font(.system(size: 14.5, weight: .medium))
-                                    .foregroundStyle(.white.opacity(0.95))
+                                    .foregroundStyle(.white.opacity(0.76))
+                                    .lineLimit(2)
                             }
 
-                            lockMetadataRow(for: previewWord)
-                                .padding(.top, 2)
+                            // Line 3: Blurred Spoiler OR Revealed Meaning
+                            if isEffectiveRevealed {
+                                Text(previewWord.meaningVi)
+                                    .font(.system(size: 14.5, weight: .semibold))
+                                    .foregroundStyle(.white.opacity(0.96))
+
+                                HStack(spacing: 6) {
+                                    if let syn = previewWord.synonym {
+                                        Text("≈ \(syn)")
+                                            .foregroundStyle(KarteiTheme.lockSynonym)
+                                    }
+                                    if let ant = previewWord.antonym {
+                                        if previewWord.synonym != nil {
+                                            Text("·").foregroundStyle(.white.opacity(0.4))
+                                        }
+                                        Text("↔ \(ant)")
+                                            .foregroundStyle(KarteiTheme.lockAntonym)
+                                    }
+                                    Spacer(minLength: 4)
+                                    Button {
+                                        withAnimation(.easeInOut(duration: 0.2)) {
+                                            _ = store.advanceLockWord()
+                                            previewRevealed = false
+                                        }
+                                    } label: {
+                                        HStack(spacing: 4) {
+                                            Image(systemName: "arrow.triangle.2.circlepath")
+                                                .font(.system(size: 10, weight: .bold))
+                                            Text("Từ tiếp")
+                                                .font(.system(size: 11, weight: .semibold, design: .rounded))
+                                        }
+                                        .foregroundStyle(railColor)
+                                        .padding(.horizontal, 9)
+                                        .padding(.vertical, 3.5)
+                                        .background(railColor.opacity(0.14), in: Capsule())
+                                        .overlay(Capsule().stroke(railColor.opacity(0.38), lineWidth: 1))
+                                    }
+                                    .buttonStyle(.plain)
+                                }
+                                .font(.system(size: 12, weight: .medium))
+                            } else {
+                                Button {
+                                    withAnimation(.spring(response: 0.28, dampingFraction: 0.85)) {
+                                        previewRevealed = true
+                                    }
+                                } label: {
+                                    VStack(alignment: .leading, spacing: 5) {
+                                        Text(previewWord.meaningVi)
+                                            .font(.system(size: 14.5, weight: .medium))
+                                            .foregroundStyle(.white.opacity(0.55))
+                                            .blur(radius: 6)
+                                            .lineLimit(1)
+
+                                        HStack(spacing: 5) {
+                                            Image(systemName: "eye.fill")
+                                                .font(.system(size: 10.5, weight: .semibold))
+                                            Text("Chạm mở nghĩa")
+                                                .font(.system(size: 11.5, weight: .semibold, design: .rounded))
+                                        }
+                                        .foregroundStyle(railColor)
+                                        .padding(.horizontal, 10)
+                                        .padding(.vertical, 4)
+                                        .background(railColor.opacity(0.14), in: Capsule())
+                                        .overlay(Capsule().stroke(railColor.opacity(0.42), lineWidth: 1))
+                                    }
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                }
+                                .buttonStyle(.plain)
+                            }
                         }
                         .shadow(color: .black.opacity(0.5), radius: 3, x: 0, y: 1)
 
                         Spacer(minLength: 0)
                     }
-                    .padding(.horizontal, 24)
+                    .padding(.horizontal, 22)
                     .padding(.top, 14)
-                    .padding(.bottom, 26)
+                    .padding(.bottom, 22)
                 }
             }
             .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
@@ -204,7 +278,8 @@ public struct WidgetStudioView: View {
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 8)
                             .background(active ? KarteiTheme.obsidian : KarteiTheme.porcelain, in: Capsule())
-                            .overlay(Capsule().stroke(active ? Color.clear : KarteiTheme.subtleBorder, lineWidth: 1))
+                            .overlay(Capsule().stroke(active ? Color.clear : KarteiTheme.subtleBorder, lineWidth: 1)
+                            )
                     }
                     .buttonStyle(.plain)
                 }
@@ -212,27 +287,39 @@ public struct WidgetStudioView: View {
         }
     }
 
-    private func lockMetadataRow(for word: VocabWord) -> some View {
-        HStack(spacing: 6) {
-            if let plural = word.pluralDisplay {
-                Text(plural)
-                    .foregroundStyle(KarteiTheme.lockPlural)
-            } else if let verbShort = word.verbForms?.components(separatedBy: " · ").first {
-                Text(verbShort)
-                    .foregroundStyle(KarteiTheme.lockPlural)
-            } else if let syn = word.synonym {
-                Text("≈ \(syn)")
-                    .foregroundStyle(KarteiTheme.lockSynonym)
+    private var spoilerToggleBar: some View {
+        HStack(spacing: 10) {
+            Image(systemName: store.lockSpoilerEnabled ? "eye.slash.fill" : "eye.fill")
+                .font(.system(size: 14, weight: .semibold))
+                .foregroundStyle(KarteiTheme.derInk)
+                .frame(width: 32, height: 32)
+                .background(KarteiTheme.derTint, in: Circle())
+
+            VStack(alignment: .leading, spacing: 1) {
+                Text("Làm mờ chữ Việt để tự đoán")
+                    .font(.system(size: 13.5, weight: .bold, design: .rounded))
+                    .foregroundStyle(KarteiTheme.obsidian)
+                Text("Chạm nút trên màn hình khóa để mở nghĩa")
+                    .font(.system(size: 11.5))
+                    .foregroundStyle(KarteiTheme.mutedInk)
             }
 
-            if let ant = word.antonym {
-                Text("·").foregroundStyle(.white.opacity(0.4))
-                Text("↔ \(ant)")
-                    .foregroundStyle(KarteiTheme.lockAntonym)
-            }
+            Spacer()
+
+            Toggle("", isOn: Binding(
+                get: { store.lockSpoilerEnabled },
+                set: { newVal in
+                    store.lockSpoilerEnabled = newVal
+                    previewRevealed = !newVal
+                }
+            ))
+            .labelsHidden()
+            .tint(KarteiTheme.obsidian)
         }
-        .font(.system(size: 12, weight: .medium))
-        .lineLimit(1)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
+        .background(KarteiTheme.porcelain, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).stroke(KarteiTheme.subtleBorder, lineWidth: 1))
     }
 
     private func wallpaperGradient(for preset: LockWallpaperPreset) -> LinearGradient {
@@ -273,11 +360,13 @@ public struct WidgetStudioView: View {
 
             HStack(spacing: 10) {
                 Button {
+                    previewRevealed = !store.lockSpoilerEnabled
                     Task {
                         await liveActivityManager.startOrUpdate(
                             word: previewWord,
                             mode: store.definitionMode,
-                            deckTitle: VocabCatalog.shared.deckTitle(for: previewWord)
+                            deckTitle: VocabCatalog.shared.deckTitle(for: previewWord),
+                            isMeaningRevealed: !store.lockSpoilerEnabled
                         )
                     }
                 } label: {
@@ -295,6 +384,7 @@ public struct WidgetStudioView: View {
 
                 Button {
                     _ = store.advanceLockWord()
+                    previewRevealed = !store.lockSpoilerEnabled
                 } label: {
                     Image(systemName: "arrow.triangle.2.circlepath")
                         .font(.system(size: 15, weight: .bold))
@@ -342,7 +432,6 @@ public struct WidgetStudioView: View {
                     .foregroundStyle(KarteiTheme.mutedInk)
             }
 
-            // 4x2 Quiz Preview
             VStack(alignment: .leading, spacing: 10) {
                 HStack {
                     Text("● ĐỐ NHANH TRÊN WIDGET · \(quizNoun.cefr)")
@@ -373,7 +462,6 @@ public struct WidgetStudioView: View {
             .background(surface.bg, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).stroke(KarteiTheme.subtleBorder, lineWidth: 1))
 
-            // 2x2 Kartei + Theme Picker Row
             HStack(spacing: 10) {
                 VStack(alignment: .leading, spacing: 8) {
                     Text("\(previewWord.article?.rawValue.uppercased() ?? previewWord.pos.vietnameseLabel.uppercased()) · \(previewWord.pos.symbol)")

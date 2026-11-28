@@ -18,7 +18,7 @@ public final class LiveActivityManager: ObservableObject {
         let activeCount = Activity<WortBlickActivityAttributes>.activities.count
         isLiveActivityActive = activeCount > 0
         if isLiveActivityActive {
-            statusMessage = "Đang ghim chữ nổi trong suốt trên màn hình khóa"
+            statusMessage = "Đang ghim chữ nổi tự đoán nghĩa trên màn hình khóa"
         } else if !ActivityAuthorizationInfo().areActivitiesEnabled {
             statusMessage = "Hãy bật Hoạt động trực tiếp (Live Activities) trong Cài đặt iPhone"
         } else {
@@ -26,7 +26,12 @@ public final class LiveActivityManager: ObservableObject {
         }
     }
 
-    public func startOrUpdate(word: VocabWord, mode: DefinitionMode, deckTitle: String) async {
+    public func startOrUpdate(
+        word: VocabWord,
+        mode: DefinitionMode,
+        deckTitle: String,
+        isMeaningRevealed: Bool = false
+    ) async {
         let authInfo = ActivityAuthorizationInfo()
         guard authInfo.areActivitiesEnabled else {
             isLiveActivityActive = false
@@ -34,10 +39,12 @@ public final class LiveActivityManager: ObservableObject {
             return
         }
 
+        UserDefaults.standard.set(isMeaningRevealed, forKey: UserDefaultsKeys.lockMeaningRevealed)
         let state = WortBlickActivityAttributes.ContentState.from(
             word: word,
             mode: mode,
-            deckTitle: deckTitle
+            deckTitle: deckTitle,
+            isMeaningRevealed: isMeaningRevealed
         )
         let staleDate = Calendar.current.date(byAdding: .hour, value: 8, to: .now)
         let content = ActivityContent(state: state, staleDate: staleDate)
@@ -55,7 +62,6 @@ public final class LiveActivityManager: ObservableObject {
 
         do {
             let attributes = WortBlickActivityAttributes()
-            // pushType: nil ensures 100% local execution with zero APNs entitlement (works on Sideloadly $0)
             _ = try Activity.request(
                 attributes: attributes,
                 content: content,
@@ -69,16 +75,23 @@ public final class LiveActivityManager: ObservableObject {
         }
     }
 
-    public func updateIfActive(word: VocabWord, mode: DefinitionMode, deckTitle: String) async {
+    public func updateIfActive(
+        word: VocabWord,
+        mode: DefinitionMode,
+        deckTitle: String,
+        isMeaningRevealed: Bool = false
+    ) async {
         let existing = Activity<WortBlickActivityAttributes>.activities
         guard !existing.isEmpty else {
             isLiveActivityActive = false
             return
         }
+        UserDefaults.standard.set(isMeaningRevealed, forKey: UserDefaultsKeys.lockMeaningRevealed)
         let state = WortBlickActivityAttributes.ContentState.from(
             word: word,
             mode: mode,
-            deckTitle: deckTitle
+            deckTitle: deckTitle,
+            isMeaningRevealed: isMeaningRevealed
         )
         let content = ActivityContent(state: state, staleDate: Calendar.current.date(byAdding: .hour, value: 8, to: .now))
         for activity in existing {

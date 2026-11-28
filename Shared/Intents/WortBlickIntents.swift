@@ -108,11 +108,55 @@ public struct WortBlickWidgetConfigIntent: WidgetConfigurationIntent {
     public init() {}
 }
 
-// MARK: - Live Activity Interactive Intents (Executed in Main App Process -> No App Groups Needed)
+// MARK: - Live Activity Interactive Intents (Run on Locked Screen without Face ID & in Main App Process)
+
+private func isSpoilerEnabledInDefaults(_ defaults: UserDefaults) -> Bool {
+    if defaults.object(forKey: UserDefaultsKeys.lockSpoilerEnabled) == nil {
+        return true
+    }
+    return defaults.bool(forKey: UserDefaultsKeys.lockSpoilerEnabled)
+}
+
+public struct RevealLockMeaningIntent: LiveActivityIntent {
+    public static var title: LocalizedStringResource = "Mở nghĩa tiếng Việt trên Lock Screen"
+    public static var description = IntentDescription("Gỡ mờ dòng nghĩa tiếng Việt để kiểm tra kết quả tự đoán ngay trên màn hình khóa.")
+    public static var authenticationPolicy: IntentAuthenticationPolicy = .alwaysAllowed
+
+    public init() {}
+
+    public func perform() async throws -> some IntentResult {
+        let defaults = UserDefaults.standard
+        defaults.set(true, forKey: UserDefaultsKeys.lockMeaningRevealed)
+
+        let savedDecks = defaults.stringArray(forKey: UserDefaultsKeys.activeDeckIds)
+        let activeDecks = savedDecks.map(Set.init) ?? VocabCatalog.shared.defaultEnabledDeckIds()
+        let knownIds = Set(defaults.stringArray(forKey: UserDefaultsKeys.alreadyKnownIds) ?? [])
+        let modeRaw = defaults.string(forKey: UserDefaultsKeys.definitionMode) ?? DefinitionMode.bilingual.rawValue
+        let mode = DefinitionMode(rawValue: modeRaw) ?? .bilingual
+
+        let pool = VocabCatalog.shared.words(forDeckIds: activeDecks, excludingKnown: knownIds)
+        guard !pool.isEmpty else { return .result() }
+        let idx = defaults.integer(forKey: UserDefaultsKeys.lockCursorIndex) % pool.count
+        let word = pool[max(0, idx)]
+
+        let newState = WortBlickActivityAttributes.ContentState.from(
+            word: word,
+            mode: mode,
+            deckTitle: VocabCatalog.shared.deckTitle(for: word),
+            isMeaningRevealed: true
+        )
+
+        for activity in Activity<WortBlickActivityAttributes>.activities {
+            await activity.update(ActivityContent(state: newState, staleDate: nil))
+        }
+        return .result()
+    }
+}
 
 public struct NextLockWordIntent: LiveActivityIntent {
     public static var title: LocalizedStringResource = "Đổi từ tiếp theo trên Lock Screen"
-    public static var description = IntentDescription("Chuyển sang từ vựng tiếp theo ngay trên màn hình khóa.")
+    public static var description = IntentDescription("Chuyển sang từ vựng tiếp theo và làm mờ lại nghĩa tiếng Việt để đoán mới.")
+    public static var authenticationPolicy: IntentAuthenticationPolicy = .alwaysAllowed
 
     public init() {}
 
@@ -123,19 +167,22 @@ public struct NextLockWordIntent: LiveActivityIntent {
         let knownIds = Set(defaults.stringArray(forKey: UserDefaultsKeys.alreadyKnownIds) ?? [])
         let modeRaw = defaults.string(forKey: UserDefaultsKeys.definitionMode) ?? DefinitionMode.bilingual.rawValue
         let mode = DefinitionMode(rawValue: modeRaw) ?? .bilingual
+        let spoilerOn = isSpoilerEnabledInDefaults(defaults)
 
         let pool = VocabCatalog.shared.words(forDeckIds: activeDecks, excludingKnown: knownIds)
         guard !pool.isEmpty else { return .result() }
 
         let nextIndex = (defaults.integer(forKey: UserDefaultsKeys.lockCursorIndex) + 1) % pool.count
         defaults.set(nextIndex, forKey: UserDefaultsKeys.lockCursorIndex)
+        defaults.set(!spoilerOn, forKey: UserDefaultsKeys.lockMeaningRevealed)
 
         let nextWord = pool[nextIndex]
         let deckTitle = VocabCatalog.shared.deckTitle(for: nextWord)
         let newState = WortBlickActivityAttributes.ContentState.from(
             word: nextWord,
             mode: mode,
-            deckTitle: deckTitle
+            deckTitle: deckTitle,
+            isMeaningRevealed: !spoilerOn
         )
 
         for activity in Activity<WortBlickActivityAttributes>.activities {
@@ -147,6 +194,7 @@ public struct NextLockWordIntent: LiveActivityIntent {
 
 public struct ToggleLockModeIntent: LiveActivityIntent {
     public static var title: LocalizedStringResource = "Đổi kiểu giải nghĩa trên Lock Screen"
+    public static var authenticationPolicy: IntentAuthenticationPolicy = .alwaysAllowed
 
     public init() {}
 
@@ -161,6 +209,7 @@ public struct ToggleLockModeIntent: LiveActivityIntent {
         let savedDecks = defaults.stringArray(forKey: UserDefaultsKeys.activeDeckIds)
         let activeDecks = savedDecks.map(Set.init) ?? VocabCatalog.shared.defaultEnabledDeckIds()
         let knownIds = Set(defaults.stringArray(forKey: UserDefaultsKeys.alreadyKnownIds) ?? [])
+        let spoilerOn = isSpoilerEnabledInDefaults(defaults)
         let pool = VocabCatalog.shared.words(forDeckIds: activeDecks, excludingKnown: knownIds)
         let idx = defaults.integer(forKey: UserDefaultsKeys.lockCursorIndex) % max(1, pool.count)
         guard let word = pool.indices.contains(idx) ? pool[idx] : pool.first else { return .result() }
@@ -168,7 +217,8 @@ public struct ToggleLockModeIntent: LiveActivityIntent {
         let newState = WortBlickActivityAttributes.ContentState.from(
             word: word,
             mode: next,
-            deckTitle: VocabCatalog.shared.deckTitle(for: word)
+            deckTitle: VocabCatalog.shared.deckTitle(for: word),
+            isMeaningRevealed: !spoilerOn
         )
         for activity in Activity<WortBlickActivityAttributes>.activities {
             await activity.update(ActivityContent(state: newState, staleDate: nil))

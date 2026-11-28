@@ -23,6 +23,13 @@ public final class StudyStore: ObservableObject {
         }
     }
 
+    @Published public var lockSpoilerEnabled: Bool {
+        didSet {
+            defaults.set(lockSpoilerEnabled, forKey: UserDefaultsKeys.lockSpoilerEnabled)
+            syncCurrentLockWordIfNeeded()
+        }
+    }
+
     @Published public var wallpaperPreset: LockWallpaperPreset {
         didSet {
             defaults.set(wallpaperPreset.rawValue, forKey: UserDefaultsKeys.wallpaperPreset)
@@ -82,6 +89,12 @@ public final class StudyStore: ObservableObject {
 
         let modeRaw = defaults.string(forKey: UserDefaultsKeys.definitionMode) ?? DefinitionMode.bilingual.rawValue
         self.definitionMode = DefinitionMode(rawValue: modeRaw) ?? .bilingual
+
+        if defaults.object(forKey: UserDefaultsKeys.lockSpoilerEnabled) == nil {
+            self.lockSpoilerEnabled = true
+        } else {
+            self.lockSpoilerEnabled = defaults.bool(forKey: UserDefaultsKeys.lockSpoilerEnabled)
+        }
 
         let wallpaperRaw = defaults.string(forKey: UserDefaultsKeys.wallpaperPreset) ?? LockWallpaperPreset.nordicAurora.rawValue
         self.wallpaperPreset = LockWallpaperPreset(rawValue: wallpaperRaw) ?? .nordicAurora
@@ -162,7 +175,8 @@ public final class StudyStore: ObservableObject {
             await LiveActivityManager.shared.updateIfActive(
                 word: nextWord,
                 mode: definitionMode,
-                deckTitle: catalog.deckTitle(for: nextWord)
+                deckTitle: catalog.deckTitle(for: nextWord),
+                isMeaningRevealed: !lockSpoilerEnabled
             )
         }
         return nextWord
@@ -178,7 +192,8 @@ public final class StudyStore: ObservableObject {
             await LiveActivityManager.shared.startOrUpdate(
                 word: word,
                 mode: definitionMode,
-                deckTitle: catalog.deckTitle(for: word)
+                deckTitle: catalog.deckTitle(for: word),
+                isMeaningRevealed: !lockSpoilerEnabled
             )
         }
     }
@@ -328,7 +343,8 @@ public final class StudyStore: ObservableObject {
             await LiveActivityManager.shared.updateIfActive(
                 word: word,
                 mode: definitionMode,
-                deckTitle: catalog.deckTitle(for: word)
+                deckTitle: catalog.deckTitle(for: word),
+                isMeaningRevealed: !lockSpoilerEnabled
             )
         }
     }

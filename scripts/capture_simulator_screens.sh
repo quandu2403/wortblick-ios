@@ -72,30 +72,10 @@ capture_route() {
   xcrun simctl io "$UDID" screenshot "$OUT_DIR/$file"
 }
 
-# 1-4: Tab Hôm nay (Danh từ A1, Động từ tách, Tính từ A2, Che nghĩa tự nhẩm)
-capture_route "01_today_noun_a1.png" "wortblick://word/a1_kuehlschrank"
-capture_route "02_today_separable_verb.png" "wortblick://word/sv_anfangen"
-capture_route "03_today_adjective_a2.png" "wortblick://word/a2_fleissig"
-capture_route "04_today_hidden_meaning.png" "wortblick://word/a2_erfolg" "-qaHideMeaning"
-
-# 5-7: Tab Kho từ (Phần trên, Phần cuộn đáy 5 bộ + Sổ tay sao, Danh sách từ trong bộ A2)
-capture_route "05_decks_top.png" "wortblick://decks"
-capture_route "06_decks_bottom.png" "wortblick://decks" "-qaScrollBottom"
-capture_route "07_deck_word_list.png" "wortblick://decks" "-qaOpenDeckA2"
-
-# 8-9: Tab Phản xạ 60s (Đang hỏi & Đã chọn đúng hiện Mẹo quy tắc giống)
-capture_route "08_quiz_prompt.png" "wortblick://quiz" "-qaQuizDeterministic"
-capture_route "09_quiz_answered_tip.png" "wortblick://quiz" "-qaQuizDeterministic" "-qaQuizAnswered"
-
-# 10-14: Tab Widget Studio (3 kiểu Lock Screen: Việt trau chuốt der Erfolg, Thuần Đức DaF, Song ngữ gọn + Home Widgets 4x2/2x2 + Cấu hình Bộ từ)
-capture_route "10_widgets_lock_erfolg_vi.png" "wortblick://pinlock?word=a2_erfolg&mode=vietnamese&wallpaper=cosmosAlpine"
-capture_route "11_widgets_lock_antwort_daf.png" "wortblick://pinlock?word=a2_antwort&mode=germanDaF&wallpaper=velvetPlum"
-capture_route "12_widgets_lock_fleissig_bi.png" "wortblick://pinlock?word=a2_fleissig&mode=bilingual&wallpaper=nordicAurora"
-capture_route "13_widgets_home_bottom.png" "wortblick://widgets" "-qaScrollBottom"
-capture_route "14_widgets_tab2_config.png" "wortblick://widgets" "-qaStudioTab1"
-
-# 15: Tùy chỉnh học tập (Settings Sheet)
-capture_route "15_settings_sheet.png" "wortblick://today" "-qaOpenSettings"
+capture_route "01_spoiler_blurred_erfolg.png" "wortblick://pinlock?word=a2_erfolg&mode=bilingual&wallpaper=cosmosAlpine"
+capture_route "02_spoiler_revealed_erfolg.png" "wortblick://pinlock?word=a2_erfolg&mode=bilingual&wallpaper=cosmosAlpine" "-qaLockRevealed"
+capture_route "03_spoiler_blurred_fleissig.png" "wortblick://pinlock?word=a2_fleissig&mode=bilingual&wallpaper=nordicAurora"
+capture_route "04_spoiler_blurred_antwort_vi.png" "wortblick://pinlock?word=a2_antwort&mode=vietnamese&wallpaper=velvetPlum"
 
 xcrun simctl status_bar "$UDID" clear || true
 ls -lh "$OUT_DIR"

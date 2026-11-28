@@ -247,6 +247,8 @@ public enum UserDefaultsKeys {
     public static let todayReviewedCount = "wortblick.todayReviewedCount"
     public static let dailyGoal = "wortblick.dailyGoal"
     public static let lockCursorIndex = "wortblick.lockCursorIndex"
+    public static let lockSpoilerEnabled = "wortblick.lockSpoilerEnabled"
+    public static let lockMeaningRevealed = "wortblick.lockMeaningRevealed"
     public static let widgetQuizWordId = "wortblick.widgetQuizWordId"
     public static let widgetQuizSelectedArticle = "wortblick.widgetQuizSelectedArticle"
     public static let widgetQuizSeed = "wortblick.widgetQuizSeed"
