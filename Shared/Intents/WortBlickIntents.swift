@@ -9,6 +9,7 @@ public enum DeckSelectionEnum: String, AppEnum {
     case allActive
     case a1Review
     case a2Core
+    case dailyTopics
     case separableVerbs
     case genderTraps
     case bridgeB1
@@ -19,12 +20,13 @@ public enum DeckSelectionEnum: String, AppEnum {
 
     public static var caseDisplayRepresentations: [DeckSelectionEnum: DisplayRepresentation] {
         [
-            .allActive: DisplayRepresentation(title: "Goethe A1 + A2 (Tổng hợp)"),
-            .a1Review: DisplayRepresentation(title: "Ôn nhanh Goethe A1"),
-            .a2Core: DisplayRepresentation(title: "Goethe-Zertifikat A2"),
+            .allActive: DisplayRepresentation(title: "Goethe A1 + A2 (Tổng hợp ~1.300 từ)"),
+            .a1Review: DisplayRepresentation(title: "Con người, Gia đình & Nền tảng A1"),
+            .a2Core: DisplayRepresentation(title: "Hành chính, Học tập & Công việc A2"),
+            .dailyTopics: DisplayRepresentation(title: "Nhà cửa, Ẩm thực, Đi lại & Y tế"),
             .separableVerbs: DisplayRepresentation(title: "Động từ tách & Phản thân"),
-            .genderTraps: DisplayRepresentation(title: "Bẫy mạo từ der/die/das"),
-            .bridgeB1: DisplayRepresentation(title: "Bước đệm lên B1"),
+            .genderTraps: DisplayRepresentation(title: "Bẫy mạo từ & Cặp tính từ"),
+            .bridgeB1: DisplayRepresentation(title: "Bước đệm Goethe B1 (~300 từ)"),
         ]
     }
 
@@ -35,11 +37,13 @@ public enum DeckSelectionEnum: String, AppEnum {
         case .a1Review:
             return ["goethe_a1_review"]
         case .a2Core:
-            return ["goethe_a2_core"]
+            return ["goethe_a2_core", "work_school_a1_a2"]
+        case .dailyTopics:
+            return ["housing_furniture_a1_a2", "food_shopping_a1_a2", "travel_transport_a1_a2", "health_body_a1_a2", "leisure_media_a1_a2"]
         case .separableVerbs:
             return ["separable_verbs_a1_a2"]
         case .genderTraps:
-            return ["gender_traps_a1_a2"]
+            return ["gender_traps_a1_a2", "adjectives_connectors_a1_a2"]
         case .bridgeB1:
             return ["bridge_b1"]
         }
@@ -94,7 +98,7 @@ public enum WidgetThemeEnum: String, AppEnum {
 
 public struct WortBlickWidgetConfigIntent: WidgetConfigurationIntent {
     public static var title: LocalizedStringResource = "Cấu hình Widget WortBlick"
-    public static var description = IntentDescription("Chọn bộ từ Goethe A1–B1, kiểu giải nghĩa và màu nền Widget.")
+    public static var description = IntentDescription("Chọn chủ đề từ vựng Goethe A1–B1, kiểu giải nghĩa và màu nền Widget.")
 
     @Parameter(title: "Bộ từ", default: .allActive)
     public var deck: DeckSelectionEnum

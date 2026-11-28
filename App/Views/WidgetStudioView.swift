@@ -610,7 +610,7 @@ public struct WidgetStudioView: View {
                     .font(.system(size: 11, weight: .bold, design: .rounded))
                     .foregroundStyle(KarteiTheme.mutedInk)
 
-                ForEach(VocabCatalog.shared.decks) { deck in
+                ForEach([VocabDeck.customDeck] + VocabCatalog.shared.decks) { deck in
                     let active = store.activeDeckIds.contains(deck.id)
                     Button {
                         store.toggleDeck(deck.id)

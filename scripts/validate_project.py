@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""End-to-end validator for WortBlick dataset, Sideloadly $0 safety, Swift checks, and assets."""
+"""End-to-end validator for WortBlick 1,600+ word dataset, Sideloadly $0 safety, Swift checks, and assets."""
 
 import json
 import struct
@@ -11,8 +11,15 @@ ROOT = Path(__file__).resolve().parent.parent
 REQUIRED_DECKS = {
     "goethe_a1_review",
     "goethe_a2_core",
+    "housing_furniture_a1_a2",
+    "food_shopping_a1_a2",
+    "travel_transport_a1_a2",
+    "health_body_a1_a2",
+    "work_school_a1_a2",
+    "leisure_media_a1_a2",
     "separable_verbs_a1_a2",
     "gender_traps_a1_a2",
+    "adjectives_connectors_a1_a2",
     "bridge_b1",
 }
 
@@ -28,6 +35,7 @@ REQUIRED_SWIFT_FILES = [
     "App/Views/MainTabView.swift",
     "App/Views/TodayFlashcardView.swift",
     "App/Views/DecksLibraryView.swift",
+    "App/Views/CustomWordSheetView.swift",
     "App/Views/ArticleReflexQuizView.swift",
     "App/Views/WidgetStudioView.swift",
     "Widgets/WortBlickWidgetsBundle.swift",
@@ -50,7 +58,7 @@ FORBIDDEN_STUB_MARKERS = [
 
 
 def check_balanced_delimiters(text: str, rel_path: str, errors: list[str]) -> None:
-    """Verify {}, (), [] balance ignoring strings and single/multi-line comments."""
+    """Verify {}, (), [] balance ignoring single-line, multi-line, and multiline triple-quoted strings."""
     stack: list[tuple[str, int]] = []
     pairs = {"{": "}", "(": ")", "[": "]"}
     closing = {v: k for k, v in pairs.items()}
@@ -60,13 +68,18 @@ def check_balanced_delimiters(text: str, rel_path: str, errors: list[str]) -> No
     in_line_comment = False
     in_block_comment = False
     in_string = False
+    in_multiline_string = False
+    in_raw_regex = False
 
     while i < n:
         ch = text[i]
         nxt = text[i + 1] if i + 1 < n else ""
+        nxt2 = text[i + 2] if i + 2 < n else ""
+
         if ch == "\n":
             line += 1
             in_line_comment = False
+            in_raw_regex = False
             i += 1
             continue
         if in_line_comment:
@@ -78,6 +91,23 @@ def check_balanced_delimiters(text: str, rel_path: str, errors: list[str]) -> No
                 i += 2
             else:
                 i += 1
+            continue
+        if in_multiline_string:
+            if ch == "\\" :
+                i += 2
+                continue
+            if ch == '"' and nxt == '"' and nxt2 == '"':
+                in_multiline_string = False
+                i += 3
+                continue
+            i += 1
+            continue
+        if in_raw_regex:
+            if ch == '"' and nxt == "#":
+                in_raw_regex = False
+                i += 2
+                continue
+            i += 1
             continue
         if in_string:
             if ch == "\\":
@@ -95,6 +125,14 @@ def check_balanced_delimiters(text: str, rel_path: str, errors: list[str]) -> No
         if ch == "/" and nxt == "*":
             in_block_comment = True
             i += 2
+            continue
+        if ch == "#" and nxt == '"':
+            in_raw_regex = True
+            i += 2
+            continue
+        if ch == '"' and nxt == '"' and nxt2 == '"':
+            in_multiline_string = True
+            i += 3
             continue
         if ch == '"':
             in_string = True
@@ -130,8 +168,8 @@ def validate_vocab(errors: list[str]) -> None:
     if not REQUIRED_DECKS.issubset(deck_ids):
         errors.append(f"Missing required decks: {REQUIRED_DECKS - deck_ids}")
 
-    if len(words) < 150:
-        errors.append(f"Expected >= 150 words, found {len(words)}")
+    if len(words) < 1500:
+        errors.append(f"Expected >= 1500 words, found {len(words)}")
 
     seen_ids: set[str] = set()
     deck_counts = {d: 0 for d in REQUIRED_DECKS}
@@ -182,8 +220,8 @@ def validate_vocab(errors: list[str]) -> None:
 
         if not meaning_vi or not ex_vi:
             errors.append(f"{wid}: empty Vietnamese meaning or example")
-        if not def_de or not def_de.endswith("."):
-            errors.append(f"{wid}: definitionDe must be non-empty sentence ending with '.'")
+        if not def_de or not def_de[-1] in {".", "!", "?"}:
+            errors.append(f"{wid}: definitionDe must be non-empty sentence ending with punctuation")
         if not ex_de:
             errors.append(f"{wid}: empty exampleDe")
 
@@ -198,7 +236,7 @@ def validate_vocab(errors: list[str]) -> None:
         errors.append("Corpus missing Vietnamese diacritic characters")
 
     for did, cnt in deck_counts.items():
-        if cnt < 20:
+        if cnt < 45:
             errors.append(f"Deck '{did}' has too few words: {cnt}")
 
 
@@ -221,7 +259,6 @@ def validate_sideload_and_swift(errors: list[str]) -> None:
             if marker in txt:
                 errors.append(f"{rel}: contains stub marker '{marker}'")
 
-    # Specific WidgetKit / ActivityKit requirements
     lock_txt = (ROOT / "Widgets/LockScreenLiveActivityWidget.swift").read_text(encoding="utf-8")
     if ".activityBackgroundTint(.clear)" not in lock_txt:
         errors.append("LockScreenLiveActivityWidget.swift must apply .activityBackgroundTint(.clear)")
@@ -231,13 +268,11 @@ def validate_sideload_and_swift(errors: list[str]) -> None:
         if ".containerBackground(for: .widget)" not in hw_txt:
             errors.append(f"{hw}: must apply .containerBackground(for: .widget)")
 
-    # Ensure Shared/ never imports UIKit or AVFoundation (breaks Widget extension target)
     for shared_swift in (ROOT / "Shared").rglob("*.swift"):
         stxt = shared_swift.read_text(encoding="utf-8")
         if "import UIKit" in stxt or "import AVFoundation" in stxt:
             errors.append(f"{shared_swift.relative_to(ROOT)}: Shared/ must not import UIKit/AVFoundation")
 
-    # Validate project.yml
     proj_path = ROOT / "project.yml"
     if not proj_path.exists():
         errors.append("Missing project.yml")
@@ -256,7 +291,6 @@ def validate_sideload_and_swift(errors: list[str]) -> None:
             if pat in ptxt:
                 errors.append(f"project.yml contains forbidden entitlement pattern '{pat}'")
 
-    # Validate CI workflow exists
     wf_path = ROOT / ".github" / "workflows" / "build-ipa.yml"
     if not wf_path.exists():
         errors.append("Missing .github/workflows/build-ipa.yml")
@@ -274,7 +308,6 @@ def validate_assets(errors: list[str]) -> None:
     width, height, bit_depth, color_type = struct.unpack(">IIBB", raw[16:26])
     if (width, height) != (1024, 1024):
         errors.append(f"AppIcon.png must be 1024x1024, got {(width, height)}")
-    # PNG color_type 2 = RGB (no alpha); 6 = RGBA
     if color_type != 2:
         errors.append(f"AppIcon.png must be RGB (color_type=2, no alpha channel), got color_type={color_type}")
 
@@ -286,8 +319,8 @@ def main() -> int:
     validate_assets(errors)
 
     if errors:
-        print("VALIDATION FAILED:")
-        for err in errors:
+        print(f"VALIDATION FAILED ({len(errors)} errors):")
+        for err in errors[:30]:
             print("  -", err)
         return 1
 

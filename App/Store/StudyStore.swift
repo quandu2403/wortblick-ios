@@ -4,9 +4,16 @@ import Foundation
 import SwiftUI
 import WidgetKit
 
-/// Central persisted study state: SRS queue, known A1 dismissals, starred notebook, preferences, and German TTS.
+/// Central persisted study state: 1,600+ bundled words + user custom words, SRS queue, known dismissals, starred notebook, and TTS.
 @MainActor
 public final class StudyStore: ObservableObject {
+    @Published public var customWords: [VocabWord] {
+        didSet {
+            persistCustomWords()
+            syncCurrentLockWordIfNeeded()
+        }
+    }
+
     @Published public var activeDeckIds: Set<String> {
         didSet {
             defaults.set(Array(activeDeckIds), forKey: UserDefaultsKeys.activeDeckIds)
@@ -84,6 +91,13 @@ public final class StudyStore: ObservableObject {
     private let synthesizer = AVSpeechSynthesizer()
 
     public init() {
+        if let customData = defaults.data(forKey: UserDefaultsKeys.customWords),
+           let decodedCustom = try? JSONDecoder().decode([VocabWord].self, from: customData) {
+            self.customWords = decodedCustom
+        } else {
+            self.customWords = []
+        }
+
         let savedDecks = defaults.stringArray(forKey: UserDefaultsKeys.activeDeckIds)
         self.activeDeckIds = savedDecks.map(Set.init) ?? VocabCatalog.shared.defaultEnabledDeckIds()
 
@@ -131,19 +145,64 @@ public final class StudyStore: ObservableObject {
         }
     }
 
+    // MARK: - Combined Corpus & Custom Word Management
+
+    public var allAvailableWords: [VocabWord] {
+        customWords + catalog.allWords
+    }
+
+    public func addCustomWord(_ word: VocabWord, pinToLock: Bool = false) {
+        let key = "\(word.spokenWord.lowercased()):\(word.pos.rawValue)"
+        customWords.removeAll { "\($0.spokenWord.lowercased()):\($0.pos.rawValue)" == key }
+        customWords.insert(word, at: 0)
+        activeDeckIds.insert(UserDefaultsKeys.customDeckId)
+        focusedWordId = word.id
+        if pinToLock {
+            pinWordToLockScreen(word)
+        }
+    }
+
+    @discardableResult
+    public func addCustomWordsBulk(_ words: [VocabWord]) -> Int {
+        guard !words.isEmpty else { return 0 }
+        var existingKeys = Set(customWords.map { "\($0.spokenWord.lowercased()):\($0.pos.rawValue)" })
+        var inserted: [VocabWord] = []
+        for w in words {
+            let key = "\(w.spokenWord.lowercased()):\(w.pos.rawValue)"
+            if !existingKeys.contains(key) {
+                existingKeys.insert(key)
+                inserted.append(w)
+            }
+        }
+        guard !inserted.isEmpty else { return 0 }
+        customWords = inserted + customWords
+        activeDeckIds.insert(UserDefaultsKeys.customDeckId)
+        focusedWordId = inserted.first?.id
+        return inserted.count
+    }
+
+    public func deleteCustomWord(withId id: String) {
+        customWords.removeAll { $0.id == id }
+        starredIds.remove(id)
+        alreadyKnownIds.remove(id)
+        if focusedWordId == id {
+            focusedWordId = nil
+        }
+    }
+
     // MARK: - Word Selection & SRS Queue
 
     public var activePoolWords: [VocabWord] {
-        catalog.words(forDeckIds: activeDeckIds, excludingKnown: alreadyKnownIds)
+        catalog.words(forDeckIds: activeDeckIds, excludingKnown: alreadyKnownIds, customWords: customWords)
     }
 
     public var currentStudyWord: VocabWord {
-        if let focusedWordId, let match = catalog.word(withId: focusedWordId) {
+        if let focusedWordId,
+           let match = customWords.first(where: { $0.id == focusedWordId }) ?? catalog.word(withId: focusedWordId) {
             return match
         }
         let now = Date.now
         let pool = activePoolWords
-        // Prioritize due words first, then unseen words, then earliest upcoming review.
         let due = pool.filter { word in
             guard let rec = srsRecords[word.id] else { return true }
             return rec.nextReviewDate <= now
@@ -183,6 +242,9 @@ public final class StudyStore: ObservableObject {
     }
 
     public func pinWordToLockScreen(_ word: VocabWord) {
+        if word.isCustomWord {
+            activeDeckIds.insert(UserDefaultsKeys.customDeckId)
+        }
         let pool = activePoolWords
         if let idx = pool.firstIndex(where: { $0.id == word.id }) {
             defaults.set(idx, forKey: UserDefaultsKeys.lockCursorIndex)
@@ -226,7 +288,7 @@ public final class StudyStore: ObservableObject {
         focusedWordId = nil
     }
 
-    /// 1-tap dismiss for A1 words the learner already knows solidly ("Đã biết rồi · Ẩn").
+    /// 1-tap dismiss for A1/A2 words the learner already knows solidly ("Đã biết rồi · Ẩn").
     public func markAlreadyKnown(_ word: VocabWord) {
         alreadyKnownIds.insert(word.id)
         incrementDailyProgress()
@@ -242,7 +304,7 @@ public final class StudyStore: ObservableObject {
     }
 
     public func resetHiddenA1Words() {
-        let a1Ids = Set(catalog.allWords.filter { $0.deckId == "goethe_a1_review" }.map(\.id))
+        let a1Ids = Set(catalog.allWords.filter { $0.cefr == "A1" }.map(\.id))
         alreadyKnownIds.subtract(a1Ids)
     }
 
@@ -266,7 +328,7 @@ public final class StudyStore: ObservableObject {
 
     public func activateDeckForWidgets(_ deckId: String) {
         activeDeckIds.insert(deckId)
-        let deckWords = catalog.words(forDeckIds: [deckId], excludingKnown: alreadyKnownIds)
+        let deckWords = catalog.words(forDeckIds: [deckId], excludingKnown: alreadyKnownIds, customWords: customWords)
         if let first = deckWords.first {
             pinWordToLockScreen(first)
         }
@@ -274,20 +336,26 @@ public final class StudyStore: ObservableObject {
 
     // MARK: - Mastery Metrics
 
+    public func words(inDeck deckId: String) -> [VocabWord] {
+        if deckId == UserDefaultsKeys.customDeckId {
+            return customWords
+        }
+        return catalog.allWords.filter { $0.deckId == deckId }
+    }
+
     public func masteredCount(in deckId: String) -> Int {
-        let deckWords = catalog.allWords.filter { $0.deckId == deckId }
+        let deckWords = words(inDeck: deckId)
         return deckWords.filter { word in
             alreadyKnownIds.contains(word.id) || (srsRecords[word.id]?.repetitions ?? 0) > 0
         }.count
     }
 
     public func totalCount(in deckId: String) -> Int {
-        catalog.allWords.filter { $0.deckId == deckId }.count
+        words(inDeck: deckId).count
     }
 
     public func combinedGoetheMastery() -> (mastered: Int, total: Int) {
-        let coreIds: Set<String> = ["goethe_a1_review", "goethe_a2_core"]
-        let words = catalog.allWords.filter { coreIds.contains($0.deckId) }
+        let words = catalog.allWords.filter { $0.cefr == "A1" || $0.cefr == "A2" }
         let mastered = words.filter { word in
             alreadyKnownIds.contains(word.id) || (srsRecords[word.id]?.repetitions ?? 0) > 0
         }.count
@@ -295,8 +363,9 @@ public final class StudyStore: ObservableObject {
     }
 
     public var srsCardCountLabel: String {
-        let idx = (catalog.allWords.firstIndex(where: { $0.id == currentStudyWord.id }) ?? 0) + 1
-        return String(format: "SRS #%03d", idx)
+        let pool = allAvailableWords
+        let idx = (pool.firstIndex(where: { $0.id == currentStudyWord.id }) ?? 0) + 1
+        return "SRS #\(idx)/\(pool.count)"
     }
 
     // MARK: - German Audio Pronunciation
@@ -334,6 +403,12 @@ public final class StudyStore: ObservableObject {
     private func persistRecords() {
         if let encoded = try? JSONEncoder().encode(srsRecords) {
             defaults.set(encoded, forKey: UserDefaultsKeys.srsRecords)
+        }
+    }
+
+    private func persistCustomWords() {
+        if let encoded = try? JSONEncoder().encode(customWords) {
+            defaults.set(encoded, forKey: UserDefaultsKeys.customWords)
         }
     }
 

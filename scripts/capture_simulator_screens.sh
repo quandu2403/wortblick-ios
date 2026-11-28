@@ -72,10 +72,10 @@ capture_route() {
   xcrun simctl io "$UDID" screenshot "$OUT_DIR/$file"
 }
 
-capture_route "01_spoiler_blurred_erfolg.png" "wortblick://pinlock?word=a2_erfolg&mode=bilingual&wallpaper=cosmosAlpine"
-capture_route "02_spoiler_revealed_erfolg.png" "wortblick://pinlock?word=a2_erfolg&mode=bilingual&wallpaper=cosmosAlpine" "-qaLockRevealed"
-capture_route "03_spoiler_blurred_fleissig.png" "wortblick://pinlock?word=a2_fleissig&mode=bilingual&wallpaper=nordicAurora"
-capture_route "04_spoiler_blurred_antwort_vi.png" "wortblick://pinlock?word=a2_antwort&mode=vietnamese&wallpaper=velvetPlum"
+capture_route "01_decks_1600_top.png" "wortblick://decks"
+capture_route "02_custom_single_creator.png" "wortblick://decks" "-qaOpenCustomSheet"
+capture_route "03_custom_bulk_paste.png" "wortblick://decks" "-qaOpenCustomSheet" "-qaDemoBulkPaste"
+capture_route "04_widgets_12decks_rotation.png" "wortblick://widgets" "-qaStudioTab1"
 
 xcrun simctl status_bar "$UDID" clear || true
 ls -lh "$OUT_DIR"

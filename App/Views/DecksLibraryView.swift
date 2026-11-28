@@ -2,6 +2,7 @@ import SwiftUI
 
 private enum DeckFilter: String, CaseIterable, Identifiable {
     case all = "Tất cả"
+    case custom = "Cá nhân"
     case a1 = "A1"
     case a2 = "A2"
     case b1 = "B1"
@@ -11,7 +12,7 @@ private enum DeckFilter: String, CaseIterable, Identifiable {
     var id: String { rawValue }
 }
 
-/// Vocabulary deck library & word search screen matching Stitch Screen 03.
+/// Vocabulary deck library, 12 Goethe exam-themed decks, custom word creator/importer & fast LazyVStack search.
 public struct DecksLibraryView: View {
     public let onOpenWidgets: () -> Void
     public let onStudyWord: (String) -> Void
@@ -21,6 +22,7 @@ public struct DecksLibraryView: View {
     @State private var activeFilter: DeckFilter = .all
     @State private var selectedDeck: VocabDeck?
     @State private var showingStarredSheet = false
+    @State private var showingCustomCreator = CommandLine.arguments.contains("-qaOpenCustomSheet")
 
     private let catalog = VocabCatalog.shared
 
@@ -33,15 +35,7 @@ public struct DecksLibraryView: View {
         ScrollViewReader { proxy in
             ScrollView(showsIndicators: false) {
                 VStack(alignment: .leading, spacing: 14) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Kho từ tiếng Đức")
-                            .font(.system(size: 27, weight: .heavy, design: .rounded))
-                            .foregroundStyle(KarteiTheme.obsidian)
-                        Text("Bộ từ Goethe A1–B1, Động từ tách & Bẫy giống")
-                            .font(.system(size: 13))
-                            .foregroundStyle(KarteiTheme.mutedInk)
-                    }
-
+                    headerBar
                     searchBar
                     filterPills
 
@@ -52,8 +46,15 @@ public struct DecksLibraryView: View {
                             heroGoetheCard
                         }
 
-                        sectionHeader
-                        deckCardsSection
+                        if activeFilter == .all || activeFilter == .custom {
+                            customWordsCard
+                        }
+
+                        if activeFilter != .custom {
+                            sectionHeader
+                            deckCardsSection
+                        }
+
                         starredNotebookCard
                             .id("decks_bottom")
                     }
@@ -75,12 +76,51 @@ public struct DecksLibraryView: View {
             }
         }
         .sheet(item: $selectedDeck) { deck in
-            DeckDetailSheet(deck: deck, onStudyWord: onStudyWord)
-                .environmentObject(store)
+            DeckDetailSheet(
+                deck: deck,
+                onStudyWord: onStudyWord,
+                onAddCustom: { showingCustomCreator = true }
+            )
+            .environmentObject(store)
         }
         .sheet(isPresented: $showingStarredSheet) {
             StarredWordsSheet(onStudyWord: onStudyWord)
                 .environmentObject(store)
+        }
+        .sheet(isPresented: $showingCustomCreator) {
+            CustomWordSheetView { savedId, pinned in
+                if pinned {
+                    onOpenWidgets()
+                } else {
+                    onStudyWord(savedId)
+                }
+            }
+            .environmentObject(store)
+        }
+    }
+
+    private var headerBar: some View {
+        HStack(alignment: .top) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Kho từ tiếng Đức")
+                    .font(.system(size: 27, weight: .heavy, design: .rounded))
+                    .foregroundStyle(KarteiTheme.obsidian)
+                Text("\(store.allAvailableWords.count) từ chuẩn Goethe A1–B1 & Cá nhân")
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(KarteiTheme.mutedInk)
+            }
+            Spacer()
+            Button {
+                showingCustomCreator = true
+            } label: {
+                Label("Thêm từ", systemImage: "plus")
+                    .font(.system(size: 12.5, weight: .bold, design: .rounded))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 8)
+                    .background(KarteiTheme.obsidian, in: Capsule())
+            }
+            .buttonStyle(.plain)
         }
     }
 
@@ -88,7 +128,7 @@ public struct DecksLibraryView: View {
         HStack(spacing: 10) {
             Image(systemName: "magnifyingglass")
                 .foregroundStyle(KarteiTheme.mutedInk)
-            TextField("Tìm từ tiếng Đức, der/die/das, nghĩa Việt...", text: $searchText)
+            TextField("Tìm trong \(store.allAvailableWords.count) từ Đức / nghĩa Việt...", text: $searchText)
                 .font(.system(size: 14))
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
@@ -142,6 +182,7 @@ public struct DecksLibraryView: View {
 
     private var heroGoetheCard: some View {
         let stats = store.combinedGoetheMastery()
+        let b1Total = catalog.allWords.filter { $0.cefr == "B1" }.count
         let pct = stats.total > 0 ? Double(stats.mastered) / Double(stats.total) : 0
         let pctInt = Int((pct * 100).rounded())
 
@@ -150,7 +191,7 @@ public struct DecksLibraryView: View {
                 Image(systemName: "sparkles")
                     .font(.system(size: 11, weight: .bold))
                     .foregroundStyle(KarteiTheme.lockAdj)
-                Text("BỘ TỪ TRỌNG TÂM")
+                Text("CHUẨN WORTLISTE VIỆN GOETHE")
                     .font(.system(size: 11, weight: .bold, design: .rounded))
                     .tracking(0.8)
                     .foregroundStyle(Color.white.opacity(0.72))
@@ -160,9 +201,9 @@ public struct DecksLibraryView: View {
                 Text("Goethe-Zertifikat A1 & A2")
                     .font(.system(size: 21, weight: .heavy, design: .rounded))
                     .foregroundStyle(Color.white)
-                Text("\(stats.total) từ cốt lõi · Đã thuộc \(pctInt)%")
+                Text("\(stats.total) từ A1–A2 + \(b1Total) từ Đệm B1 · Thuộc \(pctInt)%")
                     .font(.system(size: 13, weight: .medium))
-                    .foregroundStyle(Color.white.opacity(0.75))
+                    .foregroundStyle(Color.white.opacity(0.78))
             }
 
             GeometryReader { geo in
@@ -179,7 +220,7 @@ public struct DecksLibraryView: View {
                 HStack(spacing: 5) {
                     Image(systemName: "checkmark.circle")
                         .font(.system(size: 13))
-                    Text("\(stats.mastered)/\(stats.total) từ")
+                    Text("\(stats.mastered)/\(stats.total) từ A1–A2")
                         .font(.system(size: 12, design: .monospaced))
                 }
                 .foregroundStyle(Color.white.opacity(0.82))
@@ -187,8 +228,9 @@ public struct DecksLibraryView: View {
                 Spacer()
 
                 Button {
-                    store.activeDeckIds.insert("goethe_a1_review")
-                    store.activeDeckIds.insert("goethe_a2_core")
+                    for d in catalog.decks where d.cefrRange.contains("A1") || d.cefrRange.contains("A2") {
+                        store.activeDeckIds.insert(d.id)
+                    }
                     onOpenWidgets()
                 } label: {
                     Label("Đưa lên Widget", systemImage: "square.grid.2x2")
@@ -212,14 +254,72 @@ public struct DecksLibraryView: View {
         )
     }
 
+    private var customWordsCard: some View {
+        let count = store.customWords.count
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                HStack(spacing: 6) {
+                    Image(systemName: "pencil.and.list.clipboard")
+                        .font(.system(size: 14, weight: .bold))
+                        .foregroundStyle(KarteiTheme.derInk)
+                    Text("Từ vựng cá nhân của tôi")
+                        .font(.system(size: 16, weight: .bold, design: .rounded))
+                        .foregroundStyle(KarteiTheme.obsidian)
+                }
+                Spacer()
+                Text("\(count) từ riêng")
+                    .font(.system(size: 11, weight: .bold, design: .monospaced))
+                    .foregroundStyle(KarteiTheme.derInk)
+                    .padding(.horizontal, 9)
+                    .padding(.vertical, 4)
+                    .background(KarteiTheme.derTint, in: Capsule())
+            }
+
+            Text("Tự thêm từ mới gặp khi giải đề hoặc dán nhanh cả danh sách từ vựng trên lớp để xoay vòng trên Lock Screen.")
+                .font(.system(size: 12.5))
+                .foregroundStyle(KarteiTheme.mutedInk)
+
+            HStack(spacing: 8) {
+                Button {
+                    showingCustomCreator = true
+                } label: {
+                    Label("Tạo từ / Dán danh sách", systemImage: "plus.circle.fill")
+                        .font(.system(size: 12.5, weight: .bold, design: .rounded))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 8)
+                        .background(KarteiTheme.derInk, in: Capsule())
+                }
+                .buttonStyle(.plain)
+
+                if count > 0 {
+                    Button {
+                        selectedDeck = VocabDeck.customDeck
+                    } label: {
+                        Label("Xem \(count) từ", systemImage: "list.bullet")
+                            .font(.system(size: 12.5, weight: .semibold, design: .rounded))
+                            .foregroundStyle(KarteiTheme.obsidian)
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 8)
+                            .background(KarteiTheme.warmAlabaster, in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+        }
+        .padding(16)
+        .background(KarteiTheme.porcelain, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).stroke(KarteiTheme.derInk.opacity(0.25), lineWidth: 1))
+    }
+
     private var sectionHeader: some View {
         HStack {
-            Text("CHỦ ĐỀ CHỌN LỌC & NGỮ PHÁP")
+            Text("12 CHỦ ĐỀ THI GOETHE & NGỮ PHÁP")
                 .font(.system(size: 11, weight: .bold, design: .rounded))
                 .tracking(0.8)
                 .foregroundStyle(KarteiTheme.mutedInk)
             Spacer()
-            Text("\(filteredDecks.count) bộ")
+            Text("\(filteredDecks.count) chủ đề")
                 .font(.system(size: 12, weight: .medium))
                 .foregroundStyle(KarteiTheme.mutedInk)
         }
@@ -229,7 +329,7 @@ public struct DecksLibraryView: View {
     private var filteredDecks: [VocabDeck] {
         catalog.decks.filter { deck in
             switch activeFilter {
-            case .all, .starred: return true
+            case .all, .starred, .custom: return true
             case .a1: return deck.cefrRange.contains("A1")
             case .a2: return deck.cefrRange.contains("A2")
             case .b1: return deck.cefrRange.contains("B1")
@@ -239,7 +339,7 @@ public struct DecksLibraryView: View {
     }
 
     private var deckCardsSection: some View {
-        VStack(spacing: 12) {
+        LazyVStack(spacing: 12) {
             ForEach(filteredDecks) { deck in
                 deckCard(for: deck)
             }
@@ -247,18 +347,27 @@ public struct DecksLibraryView: View {
     }
 
     private func deckCard(for deck: VocabDeck) -> some View {
-        let total = store.totalCount(in: deck.id)
+        let deckWords = store.words(inDeck: deck.id)
+        let total = deckWords.count
         let mastered = store.masteredCount(in: deck.id)
         let pct = total > 0 ? Int((Double(mastered) / Double(total) * 100).rounded()) : 0
         let isEnabled = store.activeDeckIds.contains(deck.id)
-        let sampleWords = Array(catalog.allWords.filter { $0.deckId == deck.id }.prefix(3))
+        let sampleWords = Array(deckWords.prefix(3))
 
         return VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .top, spacing: 8) {
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(deck.title)
-                        .font(.system(size: 16, weight: .bold, design: .rounded))
-                        .foregroundStyle(KarteiTheme.obsidian)
+                    HStack(spacing: 6) {
+                        Text(deck.title)
+                            .font(.system(size: 16, weight: .bold, design: .rounded))
+                            .foregroundStyle(KarteiTheme.obsidian)
+                        Text(deck.cefrRange)
+                            .font(.system(size: 10, weight: .bold, design: .monospaced))
+                            .foregroundStyle(KarteiTheme.secondaryInk)
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 2)
+                            .background(KarteiTheme.warmAlabaster, in: Capsule())
+                    }
                     Text(deck.subtitle)
                         .font(.system(size: 13))
                         .foregroundStyle(KarteiTheme.mutedInk)
@@ -281,7 +390,6 @@ public struct DecksLibraryView: View {
                 .buttonStyle(.plain)
             }
 
-            // Sample preview pills
             HStack(spacing: 6) {
                 ForEach(sampleWords) { w in
                     Text(w.displayTitle)
@@ -337,7 +445,7 @@ public struct DecksLibraryView: View {
                         .background(KarteiTheme.derTint, in: Capsule())
                 }
 
-                Text("Lưu riêng các từ A1/A2 bạn hay quên để ôn lại nhanh hoặc ghim lên màn hình khóa.")
+                Text("Lưu riêng các từ A1–B1 bạn hay nhầm giống để ôn lại nhanh hoặc ghim lên màn hình khóa.")
                     .font(.system(size: 13))
                     .foregroundStyle(KarteiTheme.mutedInk)
                     .multilineTextAlignment(.leading)
@@ -361,19 +469,19 @@ public struct DecksLibraryView: View {
 
     private var searchResultsSection: some View {
         let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        let matches = catalog.allWords.filter { word in
+        let matches = store.allAvailableWords.filter { word in
             word.displayTitle.lowercased().contains(query) ||
             word.spokenWord.lowercased().contains(query) ||
             word.meaningVi.lowercased().contains(query) ||
             word.definitionDe.lowercased().contains(query)
         }
 
-        return VStack(alignment: .leading, spacing: 10) {
+        return LazyVStack(alignment: .leading, spacing: 10) {
             Text("Tìm thấy \(matches.count) kết quả")
                 .font(.system(size: 12, weight: .semibold))
                 .foregroundStyle(KarteiTheme.mutedInk)
 
-            ForEach(matches) { word in
+            ForEach(matches.prefix(120)) { word in
                 WordRowCard(word: word, onSelect: { onStudyWord(word.id) })
                     .environmentObject(store)
             }
@@ -401,7 +509,13 @@ private struct WordRowCard: View {
                             .font(.system(size: 12, design: .serif))
                             .italic()
                             .foregroundStyle(KarteiTheme.mutedInk)
-                        Text(word.cefr)
+                        if let pl = word.pluralDisplay {
+                            Text(pl)
+                                .font(.system(size: 10.5, design: .monospaced))
+                                .foregroundStyle(KarteiTheme.pluralInk)
+                                .lineLimit(1)
+                        }
+                        Text(word.isCustomWord ? "Cá nhân" : word.cefr)
                             .font(.system(size: 10, weight: .bold))
                             .foregroundStyle(KarteiTheme.secondaryInk)
                             .padding(.horizontal, 6)
@@ -433,15 +547,29 @@ private struct WordRowCard: View {
             }
             .buttonStyle(.plain)
 
-            Button {
-                store.toggleKnownStatus(for: word)
-            } label: {
-                Image(systemName: isKnown ? "checkmark.circle.fill" : "circle")
-                    .font(.system(size: 18))
-                    .foregroundStyle(isKnown ? KarteiTheme.dasInk : KarteiTheme.mutedInk.opacity(0.5))
+            if word.isCustomWord {
+                Button {
+                    store.deleteCustomWord(withId: word.id)
+                } label: {
+                    Image(systemName: "trash")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(KarteiTheme.dieInk)
+                        .frame(width: 32, height: 32)
+                        .background(KarteiTheme.dieTint, in: Circle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Xóa từ cá nhân")
+            } else {
+                Button {
+                    store.toggleKnownStatus(for: word)
+                } label: {
+                    Image(systemName: isKnown ? "checkmark.circle.fill" : "circle")
+                        .font(.system(size: 18))
+                        .foregroundStyle(isKnown ? KarteiTheme.dasInk : KarteiTheme.mutedInk.opacity(0.5))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(isKnown ? "Bỏ đánh dấu đã biết" : "Đánh dấu đã biết")
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel(isKnown ? "Bỏ đánh dấu đã biết" : "Đánh dấu đã biết")
         }
         .padding(12)
         .background(KarteiTheme.porcelain, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
@@ -452,15 +580,23 @@ private struct WordRowCard: View {
 private struct DeckDetailSheet: View {
     let deck: VocabDeck
     let onStudyWord: (String) -> Void
+    let onAddCustom: () -> Void
     @EnvironmentObject private var store: StudyStore
     @Environment(\.dismiss) private var dismiss
+    @State private var deckQuery = ""
 
     var body: some View {
-        let words = VocabCatalog.shared.allWords.filter { $0.deckId == deck.id }
+        let allDeckWords = store.words(inDeck: deck.id)
+        let q = deckQuery.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let words = q.isEmpty ? allDeckWords : allDeckWords.filter {
+            $0.displayTitle.lowercased().contains(q) ||
+            $0.meaningVi.lowercased().contains(q)
+        }
+
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 10) {
-                    Text(deck.subtitle)
+                LazyVStack(alignment: .leading, spacing: 10) {
+                    Text("\(allDeckWords.count) từ · \(deck.subtitle)")
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                         .padding(.bottom, 4)
@@ -475,10 +611,19 @@ private struct DeckDetailSheet: View {
                 }
                 .padding(16)
             }
+            .searchable(text: $deckQuery, prompt: "Lọc nhanh trong chủ đề này...")
             .background(KarteiTheme.warmAlabaster)
             .navigationTitle(deck.title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
+                if deck.id == UserDefaultsKeys.customDeckId {
+                    ToolbarItem(placement: .topBarLeading) {
+                        Button("Thêm từ") {
+                            dismiss()
+                            onAddCustom()
+                        }
+                    }
+                }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Đóng") { dismiss() }
                 }
@@ -493,7 +638,7 @@ private struct StarredWordsSheet: View {
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        let words = VocabCatalog.shared.allWords.filter { store.starredIds.contains($0.id) }
+        let words = store.allAvailableWords.filter { store.starredIds.contains($0.id) }
         NavigationStack {
             Group {
                 if words.isEmpty {
@@ -504,7 +649,7 @@ private struct StarredWordsSheet: View {
                     )
                 } else {
                     ScrollView {
-                        VStack(spacing: 10) {
+                        LazyVStack(spacing: 10) {
                             ForEach(words) { word in
                                 WordRowCard(word: word) {
                                     dismiss()

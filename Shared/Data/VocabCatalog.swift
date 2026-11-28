@@ -1,6 +1,6 @@
 import Foundation
 
-/// Loads bundled `vocab_bundle.json` inside both the main App and WidgetKit Extension targets.
+/// Loads bundled `vocab_bundle.json` and merges user-created custom words cleanly across App and Intents.
 public final class VocabCatalog: Sendable {
     public static let shared = VocabCatalog()
 
@@ -19,37 +19,67 @@ public final class VocabCatalog: Sendable {
         self.decksById = Dictionary(uniqueKeysWithValues: loaded.decks.map { ($0.id, $0) })
     }
 
-    public func word(withId id: String) -> VocabWord? {
-        wordsById[id]
+    public func persistedCustomWords(from defaults: UserDefaults = .standard) -> [VocabWord] {
+        guard let data = defaults.data(forKey: UserDefaultsKeys.customWords),
+              let decoded = try? JSONDecoder().decode([VocabWord].self, from: data) else {
+            return []
+        }
+        return decoded
+    }
+
+    public func word(withId id: String, defaults: UserDefaults = .standard) -> VocabWord? {
+        if let bundled = wordsById[id] {
+            return bundled
+        }
+        return persistedCustomWords(from: defaults).first { $0.id == id }
     }
 
     public func deck(withId id: String) -> VocabDeck? {
-        decksById[id]
+        if id == UserDefaultsKeys.customDeckId {
+            return VocabDeck.customDeck
+        }
+        return decksById[id]
     }
 
     public func deckTitle(for word: VocabWord) -> String {
-        decksById[word.deckId]?.title ?? "Goethe \(word.cefr)"
+        if word.deckId == UserDefaultsKeys.customDeckId {
+            return VocabDeck.customDeck.title
+        }
+        return decksById[word.deckId]?.title ?? "Goethe \(word.cefr)"
     }
 
     public func defaultEnabledDeckIds() -> Set<String> {
         let defaults = decks.filter(\.defaultEnabled).map(\.id)
-        return defaults.isEmpty ? Set(decks.map(\.id)) : Set(defaults)
+        var base = defaults.isEmpty ? Set(decks.map(\.id)) : Set(defaults)
+        base.insert(UserDefaultsKeys.customDeckId)
+        return base
     }
 
-    public func words(forDeckIds deckIds: Set<String>, excludingKnown knownIds: Set<String> = []) -> [VocabWord] {
-        let scoped = deckIds.isEmpty ? allWords : allWords.filter { deckIds.contains($0.deckId) }
-        let filtered = scoped.filter { !knownIds.contains($0.id) }
-        return filtered.isEmpty ? (scoped.isEmpty ? allWords : scoped) : filtered
+    public func words(
+        forDeckIds deckIds: Set<String>,
+        excludingKnown knownIds: Set<String> = [],
+        customWords: [VocabWord]? = nil
+    ) -> [VocabWord] {
+        let resolvedCustom = customWords ?? persistedCustomWords()
+        let includeCustom = deckIds.isEmpty || deckIds.contains(UserDefaultsKeys.customDeckId)
+        let customPool = includeCustom ? resolvedCustom : []
+        let bundledPool = deckIds.isEmpty ? allWords : allWords.filter { deckIds.contains($0.deckId) }
+        let combined = customPool + bundledPool
+        let filtered = combined.filter { !knownIds.contains($0.id) }
+        if !filtered.isEmpty {
+            return filtered
+        }
+        return combined.isEmpty ? allWords : combined
     }
 
-    public func nounWords(forDeckIds deckIds: Set<String>) -> [VocabWord] {
-        let scoped = words(forDeckIds: deckIds).filter { $0.pos == .noun && $0.article != nil }
+    public func nounWords(forDeckIds deckIds: Set<String>, customWords: [VocabWord]? = nil) -> [VocabWord] {
+        let scoped = words(forDeckIds: deckIds, customWords: customWords).filter { $0.pos == .noun && $0.article != nil }
         return scoped.isEmpty ? allWords.filter { $0.pos == .noun && $0.article != nil } : scoped
     }
 
     /// Deterministic time-slot rotation so WidgetKit timelines cycle through words cleanly without App Groups.
     public func word(forTimeSlot date: Date, deckIds: Set<String>, intervalMinutes: Int = 30) -> VocabWord {
-        let pool = words(forDeckIds: deckIds)
+        let pool = words(forDeckIds: deckIds, customWords: [])
         guard !pool.isEmpty else { return Self.fallbackWords[0] }
         let slotSeconds = max(60, intervalMinutes * 60)
         let slot = Int(date.timeIntervalSince1970) / slotSeconds
@@ -74,7 +104,7 @@ public final class VocabCatalog: Sendable {
 
     private static func fallbackBundle() -> VocabBundle {
         VocabBundle(
-            version: 1,
+            version: 2,
             title: "WortBlick Fallback",
             decks: [
                 VocabDeck(
